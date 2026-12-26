@@ -1,0 +1,22 @@
+{
+  "model": "ops/auto",
+  "messages": [
+    {"role": "system", "content": "You are a coding agent."},
+    {"role": "user", "content": "Add a health endpoint and run the tests."}
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "edit_file",
+        "description": "Edit a repository file",
+        "parameters": {
+          "type": "object",
+          "properties": {"path": {"type": "string"}, "content": {"type": "string"}},
+          "required": ["path", "content"]
+        }
+      }
+    }
+  ],
+  "stream": false
+}

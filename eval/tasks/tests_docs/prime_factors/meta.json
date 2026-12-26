@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "tests_docs",
+  "difficulty": "medium",
+  "function": "prime_factors",
+  "id": "tests_docs/prime_factors",
+  "slug": "prime_factors",
+  "timeout_seconds": 30
+}

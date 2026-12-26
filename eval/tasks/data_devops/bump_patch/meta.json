@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "data_devops",
+  "difficulty": "easy",
+  "function": "bump_patch",
+  "id": "data_devops/bump_patch",
+  "slug": "bump_patch",
+  "timeout_seconds": 20
+}

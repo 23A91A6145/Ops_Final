@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "tests_docs",
+  "difficulty": "easy",
+  "function": "title_case",
+  "id": "tests_docs/title_case",
+  "slug": "title_case",
+  "timeout_seconds": 20
+}

@@ -1,0 +1,12 @@
+{
+  "iterations": 50,
+  "max_rss_mib": 107.41,
+  "memory_target_mib": 300.0,
+  "note": "In-process ASGI mock measurement on this host, not a cross-platform guarantee.",
+  "passed": true,
+  "routing_overhead_p50_ms": 35.175,
+  "routing_overhead_p95_ms": 37.944,
+  "routing_target_ms": 150.0,
+  "startup_ms": 51.166,
+  "startup_target_ms": 3000.0
+}

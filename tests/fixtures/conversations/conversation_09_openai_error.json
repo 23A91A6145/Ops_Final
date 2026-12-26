@@ -1,0 +1,15 @@
+{
+  "id": "conversation_09",
+  "shape": "openai",
+  "messages": [
+    {"role": "user", "content": "Try to read a missing file; report the error safely."},
+    {"role": "assistant", "content": null, "tool_calls": [{"id": "call_09", "type": "function", "function": {"name": "read_file", "arguments": "{\"path\":\"missing.txt\"}"}}]},
+    {"role": "tool", "tool_call_id": "call_09", "name": "read_file", "content": "not found", "is_error": true}
+  ],
+  "tool_calls": [
+    {"id": "call_09", "type": "function", "function": {"name": "read_file", "arguments": "{\"path\":\"missing.txt\"}"}}
+  ],
+  "tool_results": [
+    {"role": "tool", "tool_call_id": "call_09", "name": "read_file", "content": "not found", "is_error": true}
+  ]
+}

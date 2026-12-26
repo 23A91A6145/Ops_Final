@@ -1,0 +1,11 @@
+{
+  "id": "conversation_03",
+  "shape": "text_json",
+  "messages": [
+    {"role": "user", "content": "Use only JSON tool calls. Read README.md."},
+    {"role": "assistant", "content": "{\"id\":\"call_04\",\"tool\":\"read_file\",\"arguments\":{\"path\":\"README.md\"}}"},
+    {"role": "user", "content": "{\"id\":\"call_04\",\"tool\":\"read_file\",\"content\":\"# Demo\"}"}
+  ],
+  "tool_calls": "{\"id\":\"call_04\",\"tool\":\"read_file\",\"arguments\":{\"path\":\"README.md\"}}",
+  "tool_results": "{\"id\":\"call_04\",\"tool\":\"read_file\",\"content\":\"# Demo\"}"
+}

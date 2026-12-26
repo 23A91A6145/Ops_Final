@@ -1,0 +1,9 @@
+{
+  "cases": 3,
+  "category": "feature",
+  "difficulty": "easy",
+  "function": "format_bytes",
+  "id": "feature/format_bytes",
+  "slug": "format_bytes",
+  "timeout_seconds": 20
+}

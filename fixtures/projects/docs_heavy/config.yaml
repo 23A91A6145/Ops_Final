@@ -1,0 +1,6 @@
+mode: local
+privacy: true
+deadline: null
+preferences:
+  - accuracy_first
+  - no_account_rotation

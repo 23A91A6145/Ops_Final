@@ -1,0 +1,5 @@
+[
+  {"id": "chatcmpl-fixture", "object": "chat.completion.chunk", "created": 1764500000, "model": "fixture-model", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": null}]},
+  {"id": "chatcmpl-fixture", "object": "chat.completion.chunk", "created": 1764500000, "model": "fixture-model", "choices": [{"index": 0, "delta": {"content": "Fixture answer."}, "finish_reason": null}]},
+  {"id": "chatcmpl-fixture", "object": "chat.completion.chunk", "created": 1764500000, "model": "fixture-model", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+]

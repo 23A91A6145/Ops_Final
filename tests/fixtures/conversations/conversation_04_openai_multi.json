@@ -1,0 +1,19 @@
+{
+  "id": "conversation_04",
+  "shape": "openai",
+  "messages": [
+    {"role": "user", "content": "Read both config files in parallel."},
+    {"role": "assistant", "content": null, "tool_calls": [
+      {"id": "call_05", "type": "function", "function": {"name": "read_file", "arguments": "{\"path\":\"pyproject.toml\"}"}},
+      {"id": "call_06", "type": "function", "function": {"name": "read_file", "arguments": "{\"path\":\"limits.yaml\"}"}}
+    ]}
+  ],
+  "tool_calls": [
+    {"id": "call_05", "type": "function", "function": {"name": "read_file", "arguments": "{\"path\":\"pyproject.toml\"}"}},
+    {"id": "call_06", "type": "function", "function": {"name": "read_file", "arguments": "{\"path\":\"limits.yaml\"}"}}
+  ],
+  "tool_results": [
+    {"role": "tool", "tool_call_id": "call_05", "name": "read_file", "content": "[project]\nname='demo'"},
+    {"role": "tool", "tool_call_id": "call_06", "name": "read_file", "content": "providers:\n  mock: {}"}
+  ]
+}

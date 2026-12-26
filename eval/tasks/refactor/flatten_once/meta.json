@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "refactor",
+  "difficulty": "easy",
+  "function": "flatten_once",
+  "id": "refactor/flatten_once",
+  "slug": "flatten_once",
+  "timeout_seconds": 20
+}

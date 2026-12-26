@@ -1,0 +1,9 @@
+{
+  "cases": 3,
+  "category": "feature",
+  "difficulty": "medium",
+  "function": "parse_duration",
+  "id": "feature/parse_duration",
+  "slug": "parse_duration",
+  "timeout_seconds": 25
+}

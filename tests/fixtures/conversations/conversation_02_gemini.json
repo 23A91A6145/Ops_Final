@@ -1,0 +1,16 @@
+{
+  "id": "conversation_02",
+  "shape": "gemini",
+  "messages": [
+    {"role": "user", "content": "List the src directory and find the retry helper."},
+    {"role": "assistant", "content": "", "functionCall": {"name": "list_dir", "args": {"path": "src"}}},
+    {"role": "function", "functionResponse": {"name": "list_dir", "response": {"content": "app.py\nretry.py\n"}}, "id": "call_02"}
+  ],
+  "tool_calls": [
+    {"id": "call_02", "functionCall": {"name": "list_dir", "args": {"path": "src"}}},
+    {"id": "call_03", "functionCall": {"name": "search", "args": {"query": "retry"}}}
+  ],
+  "tool_results": [
+    {"id": "call_02", "functionResponse": {"name": "list_dir", "response": {"content": "app.py\nretry.py\n"}}}
+  ]
+}

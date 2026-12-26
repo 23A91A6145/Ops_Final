@@ -1,0 +1,9 @@
+{
+  "cases": 3,
+  "category": "bugfix",
+  "difficulty": "medium",
+  "function": "valid_username",
+  "id": "bugfix/valid_username",
+  "slug": "valid_username",
+  "timeout_seconds": 25
+}

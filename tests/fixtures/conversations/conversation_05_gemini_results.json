@@ -1,0 +1,19 @@
+{
+  "id": "conversation_05",
+  "shape": "gemini",
+  "messages": [
+    {"role": "user", "content": "Check the gateway health and the quota file."},
+    {"role": "assistant", "content": "", "functionCalls": [
+      {"name": "read_file", "args": {"path": "src/ops/gateway/state.py"}},
+      {"name": "read_file", "args": {"path": "limits.yaml"}}
+    ]}
+  ],
+  "tool_calls": [
+    {"functionCall": {"name": "read_file", "args": {"path": "src/ops/gateway/state.py"}}},
+    {"functionCall": {"name": "read_file", "args": {"path": "limits.yaml"}}}
+  ],
+  "tool_results": [
+    {"functionResponse": {"name": "read_file", "response": {"content": "class GatewayState: pass"}}},
+    {"functionResponse": {"name": "read_file", "response": {"content": "mock:\n  rpm: 10"}}}
+  ]
+}

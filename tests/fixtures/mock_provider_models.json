@@ -1,0 +1,8 @@
+{
+  "object": "list",
+  "data": [
+    {"id": "weak", "tools": false, "free": true, "context_window": 2048},
+    {"id": "mid", "tools": true, "free": true, "context_window": 8192},
+    {"id": "strong", "tools": true, "free": true, "context_window": 32768}
+  ]
+}

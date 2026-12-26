@@ -1,0 +1,7 @@
+{
+  "models": [
+    {"id": "mock/weak", "provider": "mock", "free": true, "tools": false, "context_window": 2048, "quality": 0.25, "latency_ms": 5, "source_url": "tests/fixtures/mock_provider_models.json"},
+    {"id": "mock/mid", "provider": "mock", "free": true, "tools": true, "context_window": 8192, "quality": 0.65, "latency_ms": 15, "source_url": "tests/fixtures/mock_provider_models.json"},
+    {"id": "mock/strong", "provider": "mock", "free": true, "tools": true, "context_window": 32768, "quality": 0.95, "latency_ms": 30, "source_url": "tests/fixtures/mock_provider_models.json"}
+  ]
+}

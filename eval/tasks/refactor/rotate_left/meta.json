@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "refactor",
+  "difficulty": "easy",
+  "function": "rotate_left",
+  "id": "refactor/rotate_left",
+  "slug": "rotate_left",
+  "timeout_seconds": 20
+}

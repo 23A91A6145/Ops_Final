@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "web_ui",
+  "difficulty": "easy",
+  "function": "escape_html",
+  "id": "web_ui/escape_html",
+  "slug": "escape_html",
+  "timeout_seconds": 20
+}

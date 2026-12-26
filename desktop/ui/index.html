@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ops</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <p class="eyebrow">Adaptive model optimizer</p>
+          <h1>Ops</h1>
+          <p class="tagline">Never stall at a free limit.</p>
+        </div>
+        <span id="service-dot" class="dot" aria-label="Gateway status"></span>
+      </header>
+
+      <section class="panel" aria-labelledby="gateway-title">
+        <div class="row">
+          <div>
+            <h2 id="gateway-title">Gateway</h2>
+            <p id="gateway-detail" class="muted">Checking local service…</p>
+          </div>
+          <div class="actions">
+            <button id="start" type="button">Start</button>
+            <button id="stop" type="button" class="secondary">Stop</button>
+            <button id="open-studio" type="button">Open Studio</button>
+          </div>
+        </div>
+        <dl class="facts">
+          <div><dt>URL</dt><dd id="gateway-url">http://127.0.0.1:8787</dd></div>
+          <div><dt>Version</dt><dd id="gateway-version">—</dd></div>
+          <div><dt>Mode</dt><dd id="gateway-mode">—</dd></div>
+          <div><dt>Uptime</dt><dd id="gateway-uptime">—</dd></div>
+        </dl>
+      </section>
+
+      <section class="panel" aria-labelledby="quota-title">
+        <h2 id="quota-title">Quota</h2>
+        <p class="muted">All forecasts are estimates, not promises.</p>
+        <div id="quota" class="quota">No quota rows yet.</div>
+      </section>
+
+      <section class="panel" aria-labelledby="decisions-title">
+        <h2 id="decisions-title">Recent decisions</h2>
+        <div id="decisions" class="decisions">No decisions recorded.</div>
+      </section>
+
+      <section class="panel" aria-labelledby="settings-title">
+        <div class="row">
+          <div>
+            <h2 id="settings-title">Desktop</h2>
+            <p class="muted">The gateway runs locally. Keys stay in the OS keyring.</p>
+          </div>
+          <label class="switch">
+            <input id="autostart" type="checkbox" />
+            <span>Start at login</span>
+          </label>
+        </div>
+        <p id="notice" class="notice" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

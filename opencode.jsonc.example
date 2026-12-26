@@ -1,0 +1,19 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ops/auto",
+  "provider": {
+    "ops": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ops Gateway",
+      "options": {
+        "baseURL": "http://127.0.0.1:8787/v1"
+      },
+      "models": {
+        "auto": { "name": "Ops Auto" },
+        "private": { "name": "Ops Private" },
+        "cheap": { "name": "Ops Cheap" },
+        "fast": { "name": "Ops Fast" }
+      }
+    }
+  }
+}

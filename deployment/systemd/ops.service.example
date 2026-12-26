@@ -1,0 +1,42 @@
+[Unit]
+Description=Ops Adaptive Model Optimizer gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Adjust these to your installation layout.
+User=ops
+Group=ops
+WorkingDirectory=/opt/ops
+# Prefer an absolute path to the venv Python so systemd does not depend on PATH.
+ExecStart=/opt/ops/.venv/bin/ops serve --config /opt/ops/ops.yaml
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+# Conservative single-node hardening. Set tasks.workspace_root to
+# /opt/ops/workspace in ops.yaml, or add other workspace paths below.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadWritePaths=-/opt/ops/.ops -/opt/ops/workspace
+
+# If you use keyring integration, you may need to adjust D-Bus/session access.
+# For headless servers, prefer the encrypted keystore fallback and
+# OPS_KEYSTORE_PASSWORD via an EnvironmentFile (mode 0600).
+
+# EnvironmentFile=-/etc/ops/ops.env
+
+[Install]
+WantedBy=multi-user.target

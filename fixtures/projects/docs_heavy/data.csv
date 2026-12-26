@@ -1,0 +1,4 @@
+name,value
+retry_attempts,3
+context_tokens,4096
+compression_ratio,100

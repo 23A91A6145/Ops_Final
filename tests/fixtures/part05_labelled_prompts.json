@@ -1,0 +1,22 @@
+[
+  {"text": "Fix the failing pytest test in test_quota.py", "label": "test_fix"},
+  {"text": "Add unit tests for the quota tracker and fake clocks", "label": "tests"},
+  {"text": "Debug the traceback from the gateway route", "label": "debug"},
+  {"text": "Refactor the provider registry to remove duplicate lookups", "label": "refactor"},
+  {"text": "Scaffold a boilerplate CLI command for the new report", "label": "boilerplate"},
+  {"text": "Update the README and docs for the upload API", "label": "docs"},
+  {"text": "Design the architecture for offline model routing", "label": "architecture"},
+  {"text": "Build a React button component with accessibility states", "label": "ui"},
+  {"text": "Add a GitHub Actions workflow for lint and tests", "label": "devops"},
+  {"text": "Parse the CSV dataset and repair missing values", "label": "data"},
+  {"text": "Investigate the null pointer error in the request parser", "label": "debug"},
+  {"text": "Simplify the context builder by extracting helpers", "label": "refactor"},
+  {"text": "Generate a stub module and a minimal package layout", "label": "boilerplate"},
+  {"text": "Write documentation for the decision log schema", "label": "docs"},
+  {"text": "Create an ADR for the cascade escalation policy", "label": "architecture"},
+  {"text": "Style the settings page layout with CSS grid", "label": "ui"},
+  {"text": "Containerize the gateway with Docker and set up deploy", "label": "devops"},
+  {"text": "Run a SQL query against SQLite and export JSON", "label": "data"},
+  {"text": "Cover the verifier timeout path with pytest", "label": "tests"},
+  {"text": "Reproduce the crash from the stack trace in the worker", "label": "debug"}
+]

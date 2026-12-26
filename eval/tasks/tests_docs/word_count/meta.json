@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "tests_docs",
+  "difficulty": "easy",
+  "function": "word_count",
+  "id": "tests_docs/word_count",
+  "slug": "word_count",
+  "timeout_seconds": 20
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/ops-local/ops/security/policy
+    about: Do not open a public issue for a vulnerability. See SECURITY.md.
+  - name: Support and troubleshooting
+    url: https://github.com/ops-local/ops/blob/main/docs/SUPPORT.md
+    about: Read the support guide before opening an issue.

@@ -1,0 +1,9 @@
+{
+  "cases": 1,
+  "category": "data_devops",
+  "difficulty": "medium",
+  "function": "env_dict",
+  "id": "data_devops/env_dict",
+  "slug": "env_dict",
+  "timeout_seconds": 25
+}

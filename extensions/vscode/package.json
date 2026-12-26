@@ -1,0 +1,132 @@
+{
+  "name": "ops-adaptive-model-optimizer",
+  "displayName": "Ops Adaptive Model Optimizer",
+  "description": "Quota-aware model routing for coding agents. Never stall at a free limit.",
+  "version": "0.1.0",
+  "publisher": "ops-local",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ops-local/ops.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ops-local/ops/issues"
+  },
+  "homepage": "https://github.com/ops-local/ops",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Other"],
+  "keywords": ["ai", "router", "quota", "models", "local"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.js",
+  "icon": "resources/ops.png",
+  "contributes": {
+    "commands": [
+      { "command": "ops.refresh", "title": "Ops: Refresh status" },
+      { "command": "ops.showStatus", "title": "Ops: Show status" },
+      { "command": "ops.showDecisions", "title": "Ops: Show decisions" },
+      { "command": "ops.planTask", "title": "Ops: Plan task with deadline" },
+      { "command": "ops.pinModel", "title": "Ops: Pin model" },
+      { "command": "ops.switchMode", "title": "Ops: Switch mode" },
+      { "command": "ops.openStudio", "title": "Ops: Open Studio" },
+      { "command": "ops.startGateway", "title": "Ops: Start gateway" },
+      { "command": "ops.stopGateway", "title": "Ops: Stop gateway" },
+      { "command": "ops.doctor", "title": "Ops: Run doctor" },
+      { "command": "ops.signIn", "title": "Ops: Sign in to local account" }
+    ],
+    "keybindings": [
+      {
+        "command": "ops.openStudio",
+        "key": "ctrl+alt+o",
+        "mac": "cmd+alt+o",
+        "when": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "ops.planTask",
+        "key": "ctrl+alt+p",
+        "mac": "cmd+alt+p"
+      },
+      {
+        "command": "ops.pinModel",
+        "key": "ctrl+alt+m",
+        "mac": "cmd+alt+m"
+      }
+    ],
+    "configuration": {
+      "title": "Ops",
+      "properties": {
+        "ops.gatewayUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8787",
+          "description": "Loopback URL of the local Ops gateway. Remote URLs are rejected."
+        },
+        "ops.refreshIntervalSeconds": {
+          "type": "number",
+          "default": 8,
+          "minimum": 3,
+          "maximum": 120,
+          "description": "How often the status bar refreshes when live events are unavailable."
+        },
+        "ops.cliPath": {
+          "type": "string",
+          "default": "ops",
+          "description": "Path to the ops CLI used by Start, Stop, and Doctor terminal commands."
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ops",
+          "title": "Ops",
+          "icon": "resources/ops.svg"
+        }
+      ]
+    },
+    "views": {
+      "ops": [
+        {
+          "type": "webview",
+          "id": "ops.planView",
+          "name": "Plan & Status"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "ops.refresh",
+          "when": "view == ops.planView",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "ops.refresh",
+          "when": "false"
+        }
+      ]
+    }
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Reads the local gateway and opens terminal commands only when you invoke them."
+    },
+    "virtualWorkspaces": false
+  },
+  "scripts": {
+    "compile": "tsc -p tsconfig.json",
+    "watch": "tsc -watch -p tsconfig.json",
+    "test": "npm run compile && node --test test/*.test.js",
+    "vscode:prepublish": "npm run compile",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.6.0"
+  }
+}

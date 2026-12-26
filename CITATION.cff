@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Ops: a deadline- and quota-aware local control layer for AI coding agents"
+abstract: >-
+  Ops is an open-source, local OpenAI-compatible gateway that routes coding-agent requests
+  across free, local, and paid providers using quota, deadline, privacy, tool support, and
+  verifier results. This release includes a reproducible synthetic evaluation harness; the
+  recorded result is a no-win against a strong single model and is not a benchmark claim.
+authors:
+  - name: "Ops contributors"
+version: "0.1.0.dev1"
+date-released: "2026-12-02"
+license: MIT
+repository-code: "https://github.com/ops-local/ops"
+url: "https://github.com/ops-local/ops"
+keywords:
+  - ai-coding-agents
+  - llm-routing
+  - quota-management
+  - deadline-scheduling
+  - openai-compatible
+  - reproducible-evaluation
+type: software

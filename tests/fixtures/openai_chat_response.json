@@ -1,0 +1,15 @@
+{
+  "id": "chatcmpl-fixture",
+  "object": "chat.completion",
+  "created": 1764500000,
+  "model": "fixture-model",
+  "choices": [
+    {
+      "index": 0,
+      "message": {"role": "assistant", "content": "Fixture answer."},
+      "logprobs": null,
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {"prompt_tokens": 8, "completion_tokens": 4, "total_tokens": 12}
+}

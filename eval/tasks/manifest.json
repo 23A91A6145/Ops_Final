@@ -1,0 +1,16 @@
+{
+  "categories": [
+    "bugfix",
+    "feature",
+    "refactor",
+    "tests_docs",
+    "web_ui",
+    "data_devops"
+  ],
+  "frozen": true,
+  "hash_algorithm": "sha256-path-bytes",
+  "schema": 1,
+  "source": "local-authoring",
+  "suite_hash": "9c6db32fbbbc0905d5f6c2d1b2b9172f8cccdb0235e18645f8827648f10f28ff",
+  "task_count": 30
+}

@@ -1,0 +1,162 @@
+# MEMORY.md — durable project memory
+
+## Facts
+
+- Product name: Ops; product family name: Adaptive Model Optimizer.
+- Repo root chosen for Day 1: `/home/cherry/Ops/ops`.
+- Source plan copied into `/home/cherry/Ops/ops/plan`.
+- Local tools detected: Python 3.14.4, Node v24.18.0, git 2.53.0, OpenCode 1.18.3, Ollama 0.32.5, SQLite 3.46.1.
+- Target Python is 3.12; local generation used Python 3.14.
+- OpenCode docs found online describe v2 config; installed binary is 1.18.3, so config selection must be version-gated.
+- OpenCode Zen free-tier chat models require OpenCode.
+- No user API keys were provided or stored.
+- No automatic account rotation or key sharing is allowed.
+- Unit tests must use mock providers only.
+- PART_02 implemented a local OpenAI-compatible gateway with virtual models `auto`, `private`, `cheap`, `fast`.
+- Real providers are configured through one OpenAI-compatible adapter; Zen raw free relay remains UNKNOWN.
+- Secrets use OS keyring first, then Fernet encrypted fallback with PBKDF2-HMAC-SHA256 and 390_000 iterations.
+- Fallback retries only before the first streamed chunk; later stream failures are emitted as error chunks.
+- PART_03 added a persistent quota tracker with injectable clock, reset rules, rolling windows, header clamping, and `Retry-After` blocking.
+- Provider limits come from `data_hub/seed/limits.yaml` with source URL, verification date, confidence, and `UNKNOWN` instead of invented values.
+- The Data Hub collector is disabled by default and uses official APIs/docs/RSS only; fixtures are used for local tests.
+- Priors are tie-breakers only and require at least two distinct sources and 30 tasks.
+- Every gateway chat decision writes an explain record without storing prompt text.
+- PART_04 added project profiles, variable/secret management, safe uploads, text extraction, SQLite FTS5 indexing, token-diet context, and SQLite-backed task intake.
+- Uploads use JSON base64 because `python-multipart` is not installed; DOCX uses stdlib OOXML and PDF extraction is degraded.
+- `default_config(mock=True)` enables `local_only` by default.
+- FTS queries are escaped and tokenised as OR terms; fallback BM25 weights are `8.0, 6.0, 1.0, 2.0, 3.0`.
+- Variable precedence is CLI → secret store → env → project YAML → global YAML → missing.
+- Ten recorded tasks in `fixtures/tasks.json` measure 68.2%–81.8% token savings versus the naive all-chunks baseline.
+- PART_05 router weights: prior 0.20, fit 0.30, quota 0.20, latency 0.10, cost 0.10, preference 0.10, expiry 0.15, exploration 0.10.
+- PART_05 routing commands: `ops explain`, `ops verify`, `GET /v1/ops/decisions`, and `POST /v1/ops/verify`.
+- PART_05 classifier fixture reaches 20/20 accuracy; router eval seed 7 with 900 tasks records bandit tasks-per-quota 0.7989 versus 0.6022 fixed-order and 0.5944 round-robin.
+- Verifier commands never use a shell; executables are allow-listed, cwd is confined, environment is scrubbed, and uploaded commands are never executed.
+- PART_06 added orchestrator, Planner, Reviewer, Researcher, Memory, and Monitor agents with explicit permissions, per-agent budgets, cancellation, and an event bus.
+- Agent flow is `INTAKE -> PLAN -> STEP_LOOP -> VERIFY -> ESCALATE|NEXT -> DONE|BLOCKED`; every completed step writes a checkpoint.
+- Checkpoints use SQLite WAL metadata plus 0600 patch files; resume continues from the saved next step index.
+- Memory files are `PLAN.md`, `MEMORY.md`, `DECISIONS.md`, and `QUOTA.md` under `storage.memory/<session>/`, written atomically with redaction and size caps.
+- Tool normalisation supports OpenAI, Gemini, and text-JSON shapes; 9 valid fixtures round-trip and the malformed fixture is rejected.
+- Compaction test reduced 348 tokens to 208 (40.2%) and dropped 69 messages while keeping the task, pins, failing test, and next action.
+- Forced-limit demo: provider A fails 3 times, provider B completes 3 calls, 4 checkpoints, verification passes, 359 tokens.
+- PART_07 planner chooses minimum finish, then risk, then cost; quota is consumed in simulated state; re-planning widens p90 after actual-duration drift.
+- PART_07 ETA confidence is a transparent heuristic, not a calibrated probability; every plan/forecast/report number is labelled `is_estimate`.
+- Exhaustion forecasts use EWMA request rates, Poisson probability before reset, and a replay backtest reporting MAE and calibration error.
+- Cost gate modes are `free_only`, `ask_before_paid`, and `paid_allowed`; consent is per session with TTL, spend is per UTC day and persists in `.ops/gate.json`.
+- Gate mode changes are refused while a run is active; paid consent cannot be granted in `free_only`.
+- Privacy treats `unknown` and `feedback` providers as unsafe for private work; `ops/private` is local only.
+- Savings reports re-price recorded decisions against one always-on baseline; time saved is switches times configured seconds and is an estimate.
+- PART_08 Studio is a zero-build ES-module SPA under `web/studio/`, served by FastAPI at `/app` with SPA fallback and self-only CSP.
+- Studio auth uses PBKDF2-HMAC-SHA256 (600k default), per-user salts, SQLite WAL, hashed session tokens, HttpOnly SameSite=Lax cookies, CSRF headers, and 15-minute lockout after five failures.
+- First signup creates the admin; later signups are refused. Password reset is local CLI only (`ops auth reset`).
+- Studio mutations require `x-ops-csrf`; keys are write-only and shown only as `set`/`missing`.
+- Live dashboard uses SSE `/v1/ops/events` with manual refresh fallback; snapshots are labelled `is_estimate`.
+- Studio actions cover pause, resume, pin, unpin, force-switch, and approve-paid; pause blocks chat with HTTP 409.
+- PART_08 tests cover auth, lockout, CSRF, onboarding, dashboard, settings, provider config checks, actions, reports, SSE, static serving, and auth-disabled API access.
+- Browser measurement (Playwright/Lighthouse) is not available offline, so accessibility and UI flow remain reasoned/tested at the API level rather than measured.
+
+- PART_09 added a managed gateway service with JSON pid metadata, `/proc` command verification, port-conflict checks, `/healthz` startup probing, size-based log rotation, and SIGTERM→SIGKILL shutdown.
+- `ops doctor --bundle` writes a 0600 zip with manifest, README, redacted config, doctor output, log tail, service metadata, and versions; `--preview` runs first.
+- `ops update --check` uses unauthenticated GitHub Releases with a `.ops/update.json` ETag cache and never auto-downloads or executes assets.
+- `ops version --json` reads commit/build date from CI env first, then local git.
+- Shell completion is generated as static bash/zsh/fish scripts; `ops purge` has explicit targets, `--dry-run`, and `--yes`.
+- The Tauri 2 shell uses `tray-icon`, deep links (`ops://`), single-instance forwarding, autostart, notifications, self-only CSP, and a fixed IPC command list.
+- Desktop sidecar packaging is scripted in `desktop/scripts/build-sidecar.py`; runtime resolution prefers `OPS_BIN`, then bundled resources, then `ops` on PATH.
+- `cargo check` for the Tauri crate reached native dependencies but stopped because this container lacks `glib-2.0.pc`/WebKitGTK development packages; no desktop binary or tray run was completed here.
+- The VS Code extension targets `^1.90.0`, uses loopback-only HTTP, stores only the local session/CSRF token in SecretStorage, and never stores provider keys or prompts.
+- Extension status bar shows model, available quota rows, and earliest forecast ETA; the webview panel renders quota, plan table, risks, options, and decisions with SSE plus polling fallback.
+- Extension mutations reuse Studio auth (`x-ops-csrf`); paid modes require confirmation. Start/Stop/Doctor send fixed commands to an `Ops` terminal.
+- The extension compiles, 6 gateway-client tests pass with mocked `fetch`, and `ops-adaptive-model-optimizer-0.1.0.vsix` packages locally.
+- Agent compatibility snippets for OpenCode, Cline, Continue, and Aider are in `docs/guides/connect-agents.md`; only OpenCode is installed and no live client task was run.
+
+- PART_10 added `ops/paths.py`, a single resource resolver that uses PyInstaller `sys._MEIPASS`, `OPS_RESOURCE_ROOT` for venv installs, then the repo root. Gateway Studio assets and Data Hub schema/fixtures/seed use it.
+- `GatewayService` launches `[sys.executable, "serve"]` when frozen and `-m ops.cli.main serve` otherwise; non-loopback binds without `server.password` fail fast.
+- Packaging scripts produce Linux/macOS tar.gz and Windows zip plus install/uninstall scripts and `SHA256SUMS`; `scripts/update_downloads.py` writes `web/site/downloads.json`.
+- `.github/workflows/release.yml` (tag `v*`) builds the matrix, smoke-tests artifacts, emits a CycloneDX SBOM and SHA256SUMS, runs pip-audit/npm audit, and publishes a GitHub Release.
+- Studio is an installable PWA with `manifest.webmanifest`, 192/512 icons, and a static-shell-only service worker; `/v1/*`, `/healthz`, and docs are never cached. `/app/manifest.webmanifest` is served as `application/manifest+json`.
+- Non-loopback binds require HTTP Basic auth when `server.password` is set; `/healthz` stays open, 10 failed attempts per client per minute returns 429.
+- `ops doctor --disk` reports app/database/traces/indexes/models against a 200 MB app target; explain and collector logs rotate at 5 MiB with 3 backups; `ops purge --traces --older-than DAYS` filters by mtime.
+- A Linux source archive was installed into a temporary prefix and smoke-tested live: start --mock → `/healthz` → `/app/` → service worker → manifest → status → stop. Windows/macOS/Android remain untested on real hardware.
+
+- PART_11 froze a 30-task local suite under `eval/tasks/` with hidden tests, timeouts, and difficulty labels; suite hash `9c6db32fbbbc0905d5f6c2d1b2b9172f8cccdb0235e18645f8827648f10f28ff` verifies.
+- `eval/run_matrix.py` produced 270 synthetic rows (30 tasks × 3 mock models × 3 repeats); `eval/replay/sim.py` produced 44 budget/policy summaries; `scripts/build_part11_report.py` regenerates CSV/Markdown/SVG and `docs/reports/part11.md`.
+- The synthetic result is **no win**: Ops full 0.700 vs best-single 0.900 at 25 requests/day (relative -22.2%, CI [-0.433, -0.100], Holm p 0.125); both saturate at 1.000 for 50/100/200. Do not cite as a live benchmark.
+- Studio analytics aggregate success by task type/model, switches, quota utilisation, savings, and ETA accuracy; export is opt-in, preview-first, and redacts secrets/prompts/emails/request IDs in tested paths.
+- PART_11 hardening added SSRF/base-URL validation, verifier path-traversal rejection, CSP/security headers, a 2 MiB request-body limit, and analytics auth/CSRF tests. No external penetration test was run.
+- PART_11 performance on this host (in-process ASGI mock): routing p95 37.944 ms (<150 ms), startup 51.166 ms (<3 s), peak RSS 107.41 MiB (<300 MB); all targets pass. Values are in `docs/reports/part11_performance.json`.
+- Verification after PART_11: `pytest` 254 passed; `ruff check .` clean; `ruff format --check .` 279 files; `mypy src/ops` clean on 118 source files.
+- PART_12 added a stdlib docs/download site builder (`scripts/build_docs_site.py`, 32 pages) and a GitHub Pages workflow (`.github/workflows/docs.yml`); the download page is generated from `web/site/downloads.json`. Pages must be enabled in repo settings by the owner.
+- PART_12 added `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CITATION.cff`, `.zenodo.json`, and `THIRD_PARTY_NOTICES.md`. On Zenodo, `.zenodo.json` takes precedence over `CITATION.cff`; keep them consistent.
+- PART_12 added the preprint draft `paper/ops.md` with `[CITE]` markers and `paper/README.md`; citations are unverified and nothing was submitted.
+- PART_12 added the business package: `business/pitch_deck.md`, `business/one_pager.md`, `business/demo_script.md`, `business/dataroom/`, `business/outreach_list.md` (20 targets, none contacted), and `business/plan_30_60_90.md`.
+- PART_12 conclusions: `docs/day12_conclusion.md`, `docs/final_conclusion.md`, `docs/retro_day12.md`; inputs in `inputs/day12_inputs.md`.
+- PART_12 completion pass added `docs/ACTION_PLAN.md` (master what-to-do-now guide), `docs/guides/provider-onboarding.md`, `docs/RELEASE_CHECKLIST.md`, `docs/OPERATOR_RUNBOOK.md`, `docs/SUPPORT.md`, `docs/FAQ.md`, `docs/GLOSSARY.md`, `scripts/preflight.py` (+6 tests), GitHub issue/PR templates, and Dependabot. Provider examples now cover all 9 providers; `.env.example` uses the real env names.
+- Docs builder now copies linked SVG/image assets into `assets/` and normalises underscore links; PART_11 report figure links were fixed to be relative to the report. Built site: 32 pages, 0 broken internal links.
+- Verification after the completion pass: `pytest` 265 passed (5 docs-site + 6 preflight tests); `ruff check .` clean; `ruff format --check .` 325 files; `mypy src/ops` clean on 118 source files; docs site builds 32 pages.
+- No commit or git tag was created; release v0.1.0 tagging, GitHub Pages enablement, trial users, demo recording, DOI minting, arXiv submission, and outreach all remain pending explicit approval.
+- Studio v1 UI upgrade: multi-file SPA (`state.js`, `theme-boot.js`, `icons.js`, `lib.js`, `ui.js`, `views.js`, `app.js`, `styles.css`) with token-based five-theme/five-accent/density/reduced-motion design system; deep-linkable `#/<route>` navigation; views for Home, Mission Control, Session, Quota Map, Models, Router Lab, Planner, Insights, Extensions, Settings, Onboarding, Auth, palette, and help.
+- Studio verification: `node --test` 14 passed (lib + render tests for every route, empty states, onboarding, auth, overlays, fallbacks); all 10 authenticated routes plus onboarding rendered in headless Chrome against live mock endpoints with 0 console JS errors; `pytest` 267 passed, `ruff`/`ruff format --check` (325 files) and `mypy` (118 files) clean.
+- Studio accessibility: one `sr-only` `h1` per shell view, ordered `h2`/`h3`/`h4` sections, level-aware empty states, labelled composer/task inputs; headless re-audit shows no duplicate IDs or missing labels.
+- Planner `deadline_epoch` accepts epoch seconds or milliseconds (values with `abs >= 1e12` divided by 1000), covered by gateway CLI tests.
+
+## Defaults chosen
+
+- MIT licence.
+- Solo developer by default.
+- Free-only mode by default.
+- Local-only available as a hard constraint.
+- Gateway binds to `127.0.0.1:8787`.
+- Virtual model names: `auto`, `private`, `cheap`, `fast`.
+- Local Ollama concurrency is capped at one until a verified model limit is supplied.
+- Data Hub paths: `.ops/data_hub.db`, `.ops/priors.yaml`, `.ops/explain.jsonl`, `.ops/logs/collector.jsonl`.
+- PART_04 paths: `.ops/variables.yaml`, `.ops/uploads`, `.ops/index.sqlite`, `ops.project.yaml`.
+- PART_05 paths: `.ops/bandit_stats.json`, `.ops/success_model.json`, `.ops/verification.jsonl`, `.ops/eval/`.
+- PART_06 paths: `.ops/checkpoints/`, `.ops/memory/<session>/`, `.ops/research_cache.json`; agent limits default to 8 steps, 12k tokens, 120 seconds, 2 retries.
+- PART_07 paths: `.ops/gate.json`, `.ops/forecast_history.jsonl`, `.ops/reports`; provider training notes default to `provider_training.yaml`.
+- PART_08 config: `auth` (enabled, cookie, 12h TTL, lockout, PBKDF2), `studio` (enabled, 1s event interval, 20 decisions, 200 events), and `storage.auth=.ops/auth.db`; Studio assets live in `web/studio/`.
+- Upload limits: 25 MiB per file, 100 MiB per archive, 250 MiB extracted, 2,000 files, 100x ratio cap, top-level archives only.
+- Retrieval default: SQLite FTS5 BM25 with deterministic optional hash embeddings disabled.
+- Context budget: 4,096 tokens with 768 reserved for output; evidence blocks are wrapped in `UNTRUSTED_CONTEXT_BLOCK` delimiters.
+- Planner defaults: 6 steps, safety multiplier 1.5, 8 tokens per KiB, 30 seconds base step, 6 seconds per 1k tokens, p90 spread 1.6, drift threshold 1.5, drift widen 1.3.
+- Forecast defaults: alpha 0.3, 3 min samples, 1 request/hour prior, 24-hour horizon, p90 rate factor 0.65, 10 backtest bins; report defaults to 7 days and 45 seconds saved per switch.
+- Daily paid cap is 0 and consent TTL is 3600 seconds; `free_only` remains the default mode.
+- Studio defaults: auth enabled, session TTL 12h, PBKDF2 600k, minimum password 10, five failures trigger a 15-minute lockout, SSE interval 1s.
+- PART_09 service config: pid `.ops/ops.pid`, log `.ops/logs/gateway.log`, 5 MiB rotation with 3 backups, 20s start timeout, 10s stop timeout, 2s health timeout; update cache `.ops/update.json`.
+- Desktop defaults: `http://127.0.0.1:8787`, deep-link scheme `ops`, app identifier `com.ops.optimizer`, 960×720 main window, no remote content.
+- VS Code defaults: gateway `http://127.0.0.1:8787`, 8s polling fallback, CLI path `ops`, keys `Ctrl+Alt+O/P/M` for Studio/plan/pin.
+- PART_10 defaults: Linux source layout unless PyInstaller is installed; install prefix `~/.ops` with program files under `app/`, `venv/`, `share/ops/`, and `bin/`; trace rotation 5 MiB × 3 backups; app disk target 200 MB without models; remote Basic-auth failure limit 10/minute; PWA start URL `/app/`, standalone display, icons 192/512.
+- PART_11 defaults: suite root `eval/tasks`, raw matrix `eval/outcomes/matrix.jsonl`, replay `eval/replay/replay.json`, analysis `eval/analysis/`, report `docs/reports/part11.md`, performance `docs/reports/part11_performance.json`; seed `20261202`; budgets 25/50/100/200; routing p95 target 150 ms, startup target 3 s, idle memory target 300 MB.
+- PART_12 defaults: docs site source is Markdown under `docs/`, output `build/docs-site/`, builder `scripts/build_docs_site.py`; download page from `web/site/downloads.json`; repository `ops-local/ops`; citation version `0.1.0.dev1`; business data room under `business/dataroom/`.
+
+## Pending user inputs
+
+- Actual private-folder list beyond conservative defaults.
+- Preferred global variable values.
+- Team roles and name, if not solo.
+- Five personas and five competitors, if different from PRD defaults.
+- Final deadline for v0.1.
+- Hardware/OS target beyond Linux-first.
+- Provider accounts already available.
+- Account-specific numeric limits to replace `UNKNOWN` seed values.
+- Local Ollama model name.
+- Zen account readiness and two free model choices.
+- Five real coding prompts and two tool-use examples; synthetic PART_05 fixtures are used for offline tests.
+- Three real deadline scenarios with task text, deadline, and available quota; PART_07 synthetic defaults were replayed in `eval/notebooks/part07_deadline.md`.
+- Confirmed daily paid cap; default remains 0.
+- Real private-project paths and provider training-policy notes with source URLs and dates; `provider_training.yaml.example` is conservative.
+- Ten sanitised real agent conversations; PART_06 fixtures are synthetic until supplied.
+- Brand colours, logo text, six screen priorities, UI copy, and three user stories for PART_08; `inputs/day08_inputs.md` is synthetic.
+- Real brand assets, screenshots, and human usability timing for PART_08; current colours and copy are synthetic defaults.
+- Playwright and Lighthouse results; no browser harness was available in the offline session.
+- Native Tauri prerequisites on a normal Ubuntu host, then a real Wayland tray, notification, deep-link, and autostart run.
+- Windows and macOS build machines/VMs for Tauri and package smoke tests.
+- A VS Code F5 or `@vscode/test-electron` run for the webview/commands; only compile and mocked protocol tests were done.
+- Installed Cline, Continue, and Aider sessions to replace the "config authored, live run not performed" rows.
+- Android device/AVD, a private tunnel/VPN choice, and a decision on the optional APK wrapper for Day 10.
+- A clean Ubuntu container/VM run for the Linux archive; local verification used a temporary prefix on the host.
+- A PyInstaller build of the Linux archive (PyInstaller was not installed here) and real Windows/macOS smoke tests from the release matrix.
+- An Android install over HTTPS with the chosen tunnel, plus PWA install-prompt and mobile notification testing.
+- Real (non-synthetic) Day 11 evaluation pool model names, account-specific quotas/reset windows, live task set, and whether to spend on a paid reference model.
+- Desktop screenshots/recordings and VS Code panel captures for the business track.
+- Day 12 team names, roles, and a written ownership split; a project mailbox; 5 trial users and their install times/quotes.
+- Launch approvals: tag/publish v0.1.0, enable GitHub Pages, record/upload the demo, send outreach, mint a Zenodo DOI, and submit the preprint to arXiv.
+- Verified bibliographic entries to replace every `[CITE]` marker in `paper/ops.md`.

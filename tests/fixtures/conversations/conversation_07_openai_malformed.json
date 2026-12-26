@@ -1,0 +1,12 @@
+{
+  "id": "conversation_07",
+  "shape": "openai",
+  "messages": [
+    {"role": "user", "content": "This fixture must be rejected, not executed."},
+    {"role": "assistant", "content": null, "tool_calls": [{"id": "call_08", "type": "function", "function": {"name": "read_file", "arguments": "{not-json"}}]}
+  ],
+  "tool_calls": [
+    {"id": "call_08", "type": "function", "function": {"name": "read_file", "arguments": "{not-json"}}
+  ],
+  "tool_results": []
+}

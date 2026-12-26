@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "feature",
+  "difficulty": "easy",
+  "function": "chunk_items",
+  "id": "feature/chunk_items",
+  "slug": "chunk_items",
+  "timeout_seconds": 20
+}

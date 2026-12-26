@@ -1,0 +1,210 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" pyinstaller cyclonedx-bom pip-audit
+      - name: Build Linux archive
+        run: OPS_PACKAGE_MODE=pyinstaller bash scripts/package_linux.sh
+      - name: Smoke test artifact
+        run: |
+          set -euo pipefail
+          TARBALL="$(ls dist/ops-*-linux-*.tar.gz | head -n1)"
+          WORK="$(mktemp -d)"
+          tar -xzf "$TARBALL" -C "$WORK"
+          BIN="$WORK/$(basename "$TARBALL" .tar.gz)/app/ops"
+          "$BIN" --version
+          mkdir -p "$WORK/run" && cd "$WORK/run"
+          "$BIN" start --mock --port 18891
+          for _ in $(seq 1 100); do
+            if curl -sf http://127.0.0.1:18891/healthz >/dev/null; then break; fi
+            sleep 0.2
+          done
+          curl -sf http://127.0.0.1:18891/healthz >/dev/null
+          "$BIN" stop
+      - name: SBOM (CycloneDX)
+        run: cyclonedx-py environment -o sbom-linux.cdx.json
+      - name: Dependency audit
+        run: pip-audit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/*.tar.gz
+            sbom-linux.cdx.json
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" pyinstaller
+      - name: Build macOS archive
+        run: OPS_PACKAGE_MODE=pyinstaller bash scripts/package_macos.sh
+      - name: Smoke test artifact (EXPERIMENTAL)
+        run: |
+          set -euo pipefail
+          TARBALL="$(ls dist/ops-*-macos-*.tar.gz | head -n1)"
+          WORK="$(mktemp -d)"
+          tar -xzf "$TARBALL" -C "$WORK"
+          BIN="$WORK/$(basename "$TARBALL" .tar.gz)/app/ops"
+          "$BIN" --version
+          mkdir -p "$WORK/run" && cd "$WORK/run"
+          "$BIN" start --mock --port 18892
+          for _ in $(seq 1 100); do
+            if curl -sf http://127.0.0.1:18892/healthz >/dev/null; then break; fi
+            sleep 0.2
+          done
+          curl -sf http://127.0.0.1:18892/healthz >/dev/null
+          "$BIN" stop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*.tar.gz
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" pyinstaller
+      - name: Build Windows archive
+        run: pwsh -NoProfile -File scripts/package_windows.ps1
+      - name: Smoke test artifact (EXPERIMENTAL)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Archive = Get-ChildItem dist/ops-*-windows-*.zip | Select-Object -First 1
+          $Work = Join-Path $env:RUNNER_TEMP "ops-smoke"
+          New-Item -ItemType Directory -Force -Path $Work | Out-Null
+          Expand-Archive -Path $Archive.FullName -DestinationPath $Work -Force
+          $Bin = Join-Path $Work "app/ops.exe"
+          & $Bin --version
+          $Run = Join-Path $Work "run"
+          New-Item -ItemType Directory -Force -Path $Run | Out-Null
+          Push-Location $Run
+          & $Bin start --mock --port 18893
+          $ok = $false
+          for ($i = 0; $i -lt 100; $i++) {
+            try {
+              $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:18893/healthz
+              if ($r.StatusCode -eq 200) { $ok = $true; break }
+            } catch { Start-Sleep -Milliseconds 200 }
+          }
+          if (-not $ok) { throw "healthz did not become ready" }
+          & $Bin stop
+          Pop-Location
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+
+  vscode:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extensions/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: extensions/vscode/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+      - run: npm audit --audit-level=high
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vscode
+          path: extensions/vscode/*.vsix
+
+  studio:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          for file in *.js tests/*.js; do
+            node --check "$file"
+          done
+      - run: node --test tests/*.test.js
+      - run: npm audit --audit-level=high
+
+  publish:
+    needs: [linux, macos, windows, vscode, studio]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Collect checksums
+        run: |
+          set -euo pipefail
+          cd artifacts
+          find . -type f -not -name SHA256SUMS -print0 \
+            | sort -z | xargs -0 sha256sum \
+            | awk '{name=$2; sub(/^.*\//, "", name); print $1 "  " name}' > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checksums
+          path: artifacts/SHA256SUMS
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Ops ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            Linux artifacts are tested in CI. Windows and macOS artifacts are
+            EXPERIMENTAL until a human tests them on real hardware.
+
+            Verify downloads with SHA256SUMS. See docs/guides/remote.md before
+            exposing the gateway beyond localhost.
+          files: |
+            artifacts/**/*.tar.gz
+            artifacts/**/*.zip
+            artifacts/**/*.vsix
+            artifacts/**/*.cdx.json
+            artifacts/SHA256SUMS

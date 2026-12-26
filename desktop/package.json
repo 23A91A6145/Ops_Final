@@ -1,0 +1,15 @@
+{
+  "name": "ops-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Tauri desktop shell for the Ops adaptive model optimizer",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "sidecar": "python3 scripts/build-sidecar.py"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}

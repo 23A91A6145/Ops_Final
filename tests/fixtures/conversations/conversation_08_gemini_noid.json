@@ -1,0 +1,14 @@
+{
+  "id": "conversation_08",
+  "shape": "gemini",
+  "messages": [
+    {"role": "user", "content": "A Gemini call without an id should get a stable repaired id."},
+    {"role": "assistant", "content": "", "functionCall": {"name": "search_docs", "args": {"query": "pytest fixtures", "limit": 3}}}
+  ],
+  "tool_calls": [
+    {"functionCall": {"name": "search_docs", "args": {"query": "pytest fixtures", "limit": 3}}}
+  ],
+  "tool_results": [
+    {"functionResponse": {"name": "search_docs", "response": {"content": "fixture docs"}}}
+  ]
+}

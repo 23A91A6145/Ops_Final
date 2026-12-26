@@ -1,0 +1,72 @@
+{
+  "artifacts": {
+    "figure": "eval/analysis/part11_ops_vs_best_single.svg",
+    "policy_csv": "eval/analysis/part11_policy_summary.csv",
+    "primary_csv": "eval/analysis/part11_primary_ci.csv",
+    "report": "docs/reports/part11.md"
+  },
+  "primary": [
+    {
+      "baseline_rate": 0.9,
+      "budget": 25,
+      "ci_high": -0.1,
+      "ci_low": -0.4333,
+      "method": "exact McNemar",
+      "ops_rate": 0.7,
+      "p_holm": 0.125,
+      "p_value": 0.03125,
+      "relative_gain": -0.2222,
+      "risk_difference": -0.2,
+      "significant": false,
+      "target_met": false,
+      "tasks": 30
+    },
+    {
+      "baseline_rate": 1.0,
+      "budget": 50,
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "method": "exact McNemar",
+      "ops_rate": 1.0,
+      "p_holm": 1.0,
+      "p_value": 1.0,
+      "relative_gain": 0.0,
+      "risk_difference": 0.0,
+      "significant": false,
+      "target_met": false,
+      "tasks": 30
+    },
+    {
+      "baseline_rate": 1.0,
+      "budget": 100,
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "method": "exact McNemar",
+      "ops_rate": 1.0,
+      "p_holm": 1.0,
+      "p_value": 1.0,
+      "relative_gain": 0.0,
+      "risk_difference": 0.0,
+      "significant": false,
+      "target_met": false,
+      "tasks": 30
+    },
+    {
+      "baseline_rate": 1.0,
+      "budget": 200,
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "method": "exact McNemar",
+      "ops_rate": 1.0,
+      "p_holm": 1.0,
+      "p_value": 1.0,
+      "relative_gain": 0.0,
+      "risk_difference": 0.0,
+      "significant": false,
+      "target_met": false,
+      "tasks": 30
+    }
+  ],
+  "records": 270,
+  "synthetic": true
+}

@@ -1,0 +1,333 @@
+import { useQuery } from "@tanstack/react-query";
+import { formatUsd, timeAgo } from "@ops/shared";
+import { lazy, Suspense, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  Badge,
+  Button,
+  Callout,
+  Card,
+  EmptyState,
+  PageHeader,
+  Select,
+  Spinner,
+  Tabs,
+  TextInput,
+} from "../components/ui";
+import { ResizableDivider } from "../components/ResizableDivider";
+import { WorkspacePanel } from "../components/WorkspacePanel";
+import { api, queryKeys } from "../lib/api";
+import { persistEditorHeight, readEditorHeight } from "../lib/layout-storage";
+import { useToast } from "../lib/toast-context";
+
+const MonacoEditor = lazy(() =>
+  import("../components/MonacoEditor").then((module) => ({ default: module.MonacoEditor })),
+);
+
+const STARTER = `type ModelChoice = {
+  provider: string;
+  model: string;
+  free: boolean;
+};
+
+export function choose(models: ModelChoice[]): ModelChoice | null {
+  return models.find((model) => model.free) ?? null;
+}
+`;
+
+const LANGUAGES = [
+  { id: "typescript", label: "TypeScript" },
+  { id: "javascript", label: "JavaScript" },
+  { id: "json", label: "JSON" },
+  { id: "markdown", label: "Markdown" },
+  { id: "python", label: "Python" },
+  { id: "shell", label: "Shell" },
+];
+
+function readStored(key: string, fallback: string): string {
+  if (typeof localStorage === "undefined") {
+    return fallback;
+  }
+  return localStorage.getItem(key) ?? fallback;
+}
+
+export function SessionPage() {
+  const { notify } = useToast();
+  const [tab, setTab] = useState("editor");
+  const [language, setLanguage] = useState(() => readStored("ops.scratch.lang", "typescript"));
+  const [code, setCode] = useState(() => readStored("ops.scratch.code", STARTER));
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState("");
+  const [submittedId, setSubmittedId] = useState("");
+  const [editorHeight, setEditorHeight] = useState(readEditorHeight);
+
+  const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
+  const signedIn = auth.data?.signed_in ?? false;
+
+  const tasks = useQuery({
+    queryKey: queryKeys.tasks,
+    queryFn: () => api.listTasks(),
+    enabled: signedIn,
+  });
+  const checkpoints = useQuery({
+    queryKey: ["checkpoints", submittedId],
+    queryFn: () => api.checkpoints(submittedId),
+    enabled: signedIn && submittedId.length > 0,
+  });
+
+  const save = () => {
+    localStorage.setItem("ops.scratch.code", code);
+    localStorage.setItem("ops.scratch.lang", language);
+    setSavedAt(new Date().toISOString());
+    notify("Scratchpad saved locally.", { tone: "ok" });
+  };
+
+  const reset = () => {
+    setCode(STARTER);
+    setLanguage("typescript");
+    localStorage.removeItem("ops.scratch.code");
+    localStorage.removeItem("ops.scratch.lang");
+    setSavedAt(null);
+    notify("Scratchpad reset to the starter snippet.", { tone: "info" });
+  };
+
+  const changeEditorHeight = (next: number) => {
+    setEditorHeight(next);
+    persistEditorHeight(next);
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Sessions"
+        description="Edit real project files with Monaco tabs, search, diagnostics, and diffs; run guarded terminal commands, use Git, and roll back saved changes."
+      />
+
+      <Tabs
+        label="Session views"
+        value={tab}
+        onChange={setTab}
+        idPrefix="session"
+        items={[
+          { id: "editor", label: "Scratchpad" },
+          { id: "tasks", label: "Tasks" },
+          { id: "checkpoints", label: "Checkpoints" },
+          { id: "workspace", label: "Workspace" },
+        ]}
+      />
+
+      <div
+        role="tabpanel"
+        id="session-panel-editor"
+        aria-labelledby="session-tab-editor"
+        className="mt-4"
+        hidden={tab !== "editor"}
+      >
+        <Card
+          title="Local scratchpad"
+          description="Stored in this browser only (ops.scratch.*). Monaco runs locally, no CDN."
+          actions={
+            <div className="flex items-center gap-2">
+              <Select
+                aria-label="Editor language"
+                value={language}
+                onChange={(event) => setLanguage(event.target.value)}
+                className="w-36"
+              >
+                {LANGUAGES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </Select>
+              <Button size="sm" variant="secondary" onClick={reset}>
+                Reset
+              </Button>
+              <Button size="sm" variant="primary" onClick={save}>
+                Save
+              </Button>
+            </div>
+          }
+        >
+          <Suspense fallback={<Spinner label="Loading Monaco editor…" />}>
+            <MonacoEditor
+              value={code}
+              language={language}
+              onChange={setCode}
+              height={`${editorHeight}px`}
+            />
+          </Suspense>
+          <ResizableDivider
+            orientation="horizontal"
+            label="Resize editor"
+            value={editorHeight}
+            min={240}
+            max={720}
+            onChange={changeEditorHeight}
+          />
+          <p className="mt-2 text-xs text-ops-muted">
+            {savedAt ? `Saved locally at ${timeAgo(savedAt)}.` : "Not saved in this browser yet."}
+          </p>
+        </Card>
+      </div>
+
+      <div
+        role="tabpanel"
+        id="session-panel-workspace"
+        aria-labelledby="session-tab-workspace"
+        className="mt-4"
+        hidden={tab !== "workspace"}
+      >
+        {!signedIn ? (
+          <Callout tone="warn" title="Sign in required">
+            <p>
+              <Link className="underline" to="/onboarding">
+                Sign in or create the owner account
+              </Link>{" "}
+              to use workspace tools on project files.
+            </p>
+          </Callout>
+        ) : (
+          <WorkspacePanel />
+        )}
+      </div>
+
+      <div
+        role="tabpanel"
+        id="session-panel-tasks"
+        aria-labelledby="session-tab-tasks"
+        className="mt-4"
+        hidden={tab !== "tasks"}
+      >
+        <Card title="Tasks" description="Read-only list from /v1/ops/tasks.">
+          {!signedIn ? (
+            <Callout tone="warn" title="Sign in required">
+              <p>
+                <Link className="underline" to="/onboarding">
+                  Sign in
+                </Link>{" "}
+                to read tasks from the gateway.
+              </p>
+            </Callout>
+          ) : tasks.isLoading ? (
+            <Spinner label="Loading tasks…" />
+          ) : tasks.isError ? (
+            <Callout tone="danger" title="Could not load tasks">
+              {tasks.error instanceof Error ? tasks.error.message : "Unknown error"}
+            </Callout>
+          ) : (tasks.data?.tasks.length ?? 0) === 0 ? (
+            <EmptyState
+              title="No tasks yet"
+              description="Start a coding mission and its tasks will appear here."
+              action={
+                <Link
+                  className="inline-flex rounded-ops border border-ops-border bg-ops-alt px-3 py-2 text-sm hover:border-ops-accent"
+                  to="/tasks"
+                >
+                  Open Tasks
+                </Link>
+              }
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[36rem] text-left text-sm">
+                <thead className="text-xs uppercase tracking-wide text-ops-muted">
+                  <tr>
+                    <th className="px-2 py-2">Task</th>
+                    <th className="px-2 py-2">Status</th>
+                    <th className="px-2 py-2">Mode</th>
+                    <th className="px-2 py-2">Created</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tasks.data?.tasks.map((task) => (
+                    <tr key={task.task_id} className="border-t border-ops-border">
+                      <td className="max-w-xs truncate px-2 py-2">{task.text}</td>
+                      <td className="px-2 py-2">
+                        <Badge tone={task.status === "done" ? "ok" : "muted"}>{task.status}</Badge>
+                      </td>
+                      <td className="px-2 py-2 text-ops-muted">{task.mode ?? "—"}</td>
+                      <td className="px-2 py-2 text-ops-muted">{timeAgo(task.created_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <div
+        role="tabpanel"
+        id="session-panel-checkpoints"
+        aria-labelledby="session-tab-checkpoints"
+        className="mt-4"
+        hidden={tab !== "checkpoints"}
+      >
+        <Card
+          title="Checkpoints"
+          description="Load checkpoints by session id from /v1/ops/checkpoints/{session_id}."
+          actions={
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setSubmittedId(sessionId.trim());
+              }}
+            >
+              <TextInput
+                aria-label="Session id"
+                placeholder="session id"
+                value={sessionId}
+                onChange={(event) => setSessionId(event.target.value)}
+                className="w-48"
+              />
+              <Button size="sm" type="submit" variant="secondary" disabled={!signedIn}>
+                Load
+              </Button>
+            </form>
+          }
+        >
+          {!signedIn ? (
+            <Callout tone="warn" title="Sign in required">
+              <p>
+                <Link className="underline" to="/onboarding">
+                  Sign in
+                </Link>{" "}
+                to load session-scoped checkpoints.
+              </p>
+            </Callout>
+          ) : !submittedId ? (
+            <EmptyState
+              title="No session selected"
+              description="Enter a session id above to load its checkpoints."
+            />
+          ) : checkpoints.isLoading ? (
+            <Spinner label="Loading checkpoints…" />
+          ) : checkpoints.isError ? (
+            <Callout tone="danger" title="Could not load checkpoints">
+              {checkpoints.error instanceof Error ? checkpoints.error.message : "Unknown error"}
+            </Callout>
+          ) : (checkpoints.data?.checkpoints.length ?? 0) === 0 ? (
+            <EmptyState title="No checkpoints" description="This session has no saved checkpoints." />
+          ) : (
+            <ol className="space-y-2">
+              {checkpoints.data?.checkpoints.map((checkpoint) => (
+                <li key={checkpoint.checkpoint_id} className="rounded-ops border border-ops-border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">
+                      Step {checkpoint.step_index} · {checkpoint.state}
+                    </span>
+                    <Badge>{timeAgo(checkpoint.created_at)}</Badge>
+                  </div>
+                  <p className="mt-1 text-sm text-ops-muted">{checkpoint.summary}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="mt-3 text-xs text-ops-muted">Estimated cost display uses {formatUsd(0)} for free-tier.</p>
+        </Card>
+      </div>
+    </div>
+  );
+}

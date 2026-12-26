@@ -1,0 +1,8 @@
+{
+  "benchmarks": [
+    {"benchmark": "swebench-fixture", "task_type": "code_edit", "model": "mock/strong", "raw_score": 0.72, "lower_bound": 0.0, "upper_bound": 1.0, "n_tasks": 30, "source_id": "swebench", "source_url": "https://www.swebench.com/", "observed_at": "2026-11-20", "confidence": "high"},
+    {"benchmark": "aa-fixture", "task_type": "code_edit", "model": "mock/strong", "raw_score": 68, "lower_bound": 0.0, "upper_bound": 100.0, "n_tasks": 40, "source_id": "artificial-analysis", "source_url": "https://artificialanalysis.ai/leaderboards/models", "observed_at": "2026-11-22", "confidence": "medium"},
+    {"benchmark": "livecode-fixture", "task_type": "test_fix", "model": "mock/mid", "raw_score": 0.55, "lower_bound": 0.0, "upper_bound": 1.0, "n_tasks": 35, "source_id": "livecodebench", "source_url": "https://livecodebench.github.io/leaderboard.html", "observed_at": "2026-11-18", "confidence": "medium"},
+    {"benchmark": "tau-fixture", "task_type": "test_fix", "model": "mock/mid", "raw_score": 0.58, "lower_bound": 0.0, "upper_bound": 1.0, "n_tasks": 32, "source_id": "tau-bench", "source_url": "https://github.com/sierra-research/tau-bench", "observed_at": "2026-11-21", "confidence": "medium"}
+  ]
+}

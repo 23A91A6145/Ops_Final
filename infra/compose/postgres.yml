@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ops-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ops_local_only}
+      POSTGRES_DB: ${POSTGRES_DB:-ops}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ops-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ops} -d ${POSTGRES_DB:-ops}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  ops-postgres-data:

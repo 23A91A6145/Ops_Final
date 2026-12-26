@@ -1,0 +1,29 @@
+{
+  "title": "Ops: a deadline- and quota-aware local control layer for AI coding agents",
+  "description": "<p>Ops is an open-source, local OpenAI-compatible gateway that routes coding-agent requests across free, local, and paid providers using quota, deadline, privacy, tool support, and verifier results. It ships with a reproducible synthetic evaluation harness; the recorded result is a no-win against a strong single model and is not a benchmark claim.</p>",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "MIT",
+  "version": "0.1.0.dev1",
+  "publication_date": "2026-12-02",
+  "creators": [
+    {
+      "name": "Ops contributors"
+    }
+  ],
+  "keywords": [
+    "ai-coding-agents",
+    "llm-routing",
+    "quota-management",
+    "deadline-scheduling",
+    "openai-compatible",
+    "reproducible-evaluation"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/ops-local/ops",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

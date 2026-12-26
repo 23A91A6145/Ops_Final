@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "feature",
+  "difficulty": "medium",
+  "function": "moving_average",
+  "id": "feature/moving_average",
+  "slug": "moving_average",
+  "timeout_seconds": 25
+}

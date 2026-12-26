@@ -1,0 +1,24 @@
+{
+  "checksums": {
+    "name": "SHA256SUMS",
+    "sha256": null,
+    "url": null
+  },
+  "files": [],
+  "generated_by": "manual-unreleased",
+  "notes": [
+    "No release artifacts have been published from this working tree.",
+    "Run scripts/update_downloads.py after building and publishing signed release archives.",
+    "Android uses the installable Studio PWA; no provider keys are stored on the phone."
+  ],
+  "repository": "ops-local/ops",
+  "requirements": {
+    "android": "Chrome on Android 9+, HTTPS or localhost for install",
+    "linux": "x86_64, glibc-based distribution, Python 3.12+ for source builds",
+    "macos": "macOS 12+ (arm64 or x86_64), unsigned archive",
+    "windows": "Windows 10/11 x86_64"
+  },
+  "status": "unreleased",
+  "tag": null,
+  "version": "0.1.0.dev1"
+}

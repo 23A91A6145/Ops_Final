@@ -1,0 +1,26 @@
+{
+  "sources": [
+    {"source_id": "opencode-public", "source_type": "official_api", "title": "OpenCode public model catalogue", "url": "https://opencode.ai/inference/v1/models", "confidence": "high", "trust_level": "official_api"},
+    {"source_id": "opencode-console", "source_type": "official_api", "title": "OpenCode Console model catalogue", "url": "https://opencode.ai/console/api/v1/models", "confidence": "high", "trust_level": "official_api"},
+    {"source_id": "openrouter-models", "source_type": "official_api", "title": "OpenRouter models API", "url": "https://openrouter.ai/api/v1/models", "confidence": "high", "trust_level": "official_api"},
+    {"source_id": "openrouter-limits", "source_type": "official_docs", "title": "OpenRouter API limits", "url": "https://openrouter.ai/docs/api/reference/limits", "confidence": "high", "trust_level": "official_docs"},
+    {"source_id": "openrouter-bench", "source_type": "official_api", "title": "OpenRouter benchmarks API", "url": "https://openrouter.ai/api/v1/benchmarks", "confidence": "medium", "trust_level": "official_api"},
+    {"source_id": "groq-limits", "source_type": "official_docs", "title": "Groq rate limits", "url": "https://console.groq.com/docs/rate-limits", "confidence": "high", "trust_level": "official_docs"},
+    {"source_id": "gemini-limits", "source_type": "official_docs", "title": "Gemini API rate limits", "url": "https://ai.google.dev/gemini-api/docs/rate-limits", "confidence": "high", "trust_level": "official_docs"},
+    {"source_id": "nvidia-catalog", "source_type": "official_docs", "title": "NVIDIA NIM catalogue", "url": "https://build.nvidia.com/llms.txt", "confidence": "medium", "trust_level": "official_docs"},
+    {"source_id": "hf-pricing", "source_type": "official_docs", "title": "Hugging Face Inference Providers pricing", "url": "https://huggingface.co/docs/inference-providers/pricing", "confidence": "medium", "trust_level": "official_docs"},
+    {"source_id": "openai-news", "source_type": "official_rss", "title": "OpenAI News", "url": "https://openai.com/news/rss.xml", "confidence": "high", "trust_level": "official_rss"},
+    {"source_id": "hf-blog", "source_type": "official_rss", "title": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml", "confidence": "high", "trust_level": "official_rss"},
+    {"source_id": "github-changelog", "source_type": "official_rss", "title": "GitHub Changelog", "url": "https://github.blog/changelog/feed/", "confidence": "high", "trust_level": "official_rss"},
+    {"source_id": "google-ai-blog", "source_type": "official_rss", "title": "Google AI Blog", "url": "https://blog.google/technology/ai/rss/", "confidence": "high", "trust_level": "official_rss"},
+    {"source_id": "deepmind-blog", "source_type": "official_rss", "title": "Google DeepMind Blog", "url": "https://deepmind.google/blog/rss.xml", "confidence": "medium", "trust_level": "official_rss"},
+    {"source_id": "nvidia-blog", "source_type": "official_rss", "title": "NVIDIA Blog", "url": "https://blogs.nvidia.com/feed/", "confidence": "high", "trust_level": "official_rss"},
+    {"source_id": "mistral-news", "source_type": "official_rss", "title": "Mistral News", "url": "https://mistral.ai/news/rss", "confidence": "high", "trust_level": "official_rss"},
+    {"source_id": "cloudflare-blog", "source_type": "official_rss", "title": "Cloudflare Blog", "url": "https://blog.cloudflare.com/rss/", "confidence": "medium", "trust_level": "official_rss"},
+    {"source_id": "swebench", "source_type": "official_dataset", "title": "SWE-bench", "url": "https://www.swebench.com/", "confidence": "high", "trust_level": "official_dataset"},
+    {"source_id": "livecodebench", "source_type": "official_dataset", "title": "LiveCodeBench", "url": "https://livecodebench.github.io/leaderboard.html", "confidence": "medium", "trust_level": "official_dataset"},
+    {"source_id": "artificial-analysis", "source_type": "official_api", "title": "Artificial Analysis", "url": "https://artificialanalysis.ai/leaderboards/models", "confidence": "medium", "trust_level": "third_party"},
+    {"source_id": "tau-bench", "source_type": "official_dataset", "title": "tau-bench", "url": "https://github.com/sierra-research/tau-bench", "confidence": "medium", "trust_level": "official_dataset"},
+    {"source_id": "manual-curated", "source_type": "manual_curated", "title": "Manually curated fixture data", "url": "UNKNOWN", "confidence": "low", "trust_level": "manual_curated"}
+  ]
+}

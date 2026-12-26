@@ -1,0 +1,10 @@
+{
+  "id": "conversation_10",
+  "shape": "text_json",
+  "messages": [
+    {"role": "user", "content": "Return two JSON tool calls as a list."},
+    {"role": "assistant", "content": "[{\"id\":\"call_10\",\"tool\":\"read_file\",\"arguments\":{\"path\":\"a.py\"}},{\"id\":\"call_11\",\"tool\":\"read_file\",\"arguments\":{\"path\":\"b.py\"}}]"}
+  ],
+  "tool_calls": "[{\"id\":\"call_10\",\"tool\":\"read_file\",\"arguments\":{\"path\":\"a.py\"}},{\"id\":\"call_11\",\"tool\":\"read_file\",\"arguments\":{\"path\":\"b.py\"}}]",
+  "tool_results": "[{\"id\":\"call_10\",\"tool\":\"read_file\",\"content\":\"a\"},{\"id\":\"call_11\",\"tool\":\"read_file\",\"content\":\"b\"}]"
+}

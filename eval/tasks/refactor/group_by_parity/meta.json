@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "refactor",
+  "difficulty": "easy",
+  "function": "group_by_parity",
+  "id": "refactor/group_by_parity",
+  "slug": "group_by_parity",
+  "timeout_seconds": 20
+}

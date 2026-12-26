@@ -1,0 +1,46 @@
+providers:
+  mock:
+    trains_on_prompts: "no"
+    source_url: "local fixture"
+    verified_on: "2026-12-01"
+    note: "Offline mock provider; no external calls."
+  ollama:
+    trains_on_prompts: "unknown"
+    source_url: null
+    verified_on: null
+    note: "Local runtime assumption; confirm upstream terms before remote use."
+  zen:
+    trains_on_prompts: "unknown"
+    source_url: null
+    verified_on: null
+    note: "Feedback models may be present; verify current terms."
+  openrouter:
+    trains_on_prompts: "unknown"
+    source_url: null
+    verified_on: null
+    note: "Per-model routing terms not verified."
+  groq:
+    trains_on_prompts: "unknown"
+    source_url: null
+    verified_on: null
+    note: "Terms not verified in this offline session."
+  gemini:
+    trains_on_prompts: "unknown"
+    source_url: null
+    verified_on: null
+    note: "Terms not verified in this offline session."
+  nvidia:
+    trains_on_prompts: "unknown"
+    source_url: null
+    verified_on: null
+    note: "Terms not verified in this offline session."
+  huggingface:
+    trains_on_prompts: "unknown"
+    source_url: null
+    verified_on: null
+    note: "Terms not verified in this offline session."
+  cerebras:
+    trains_on_prompts: "unknown"
+    source_url: null
+    verified_on: null
+    note: "Terms not verified in this offline session."

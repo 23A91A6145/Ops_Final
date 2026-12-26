@@ -1,0 +1,9 @@
+{
+  "cases": 2,
+  "category": "web_ui",
+  "difficulty": "easy",
+  "function": "truncate_text",
+  "id": "web_ui/truncate_text",
+  "slug": "truncate_text",
+  "timeout_seconds": 20
+}

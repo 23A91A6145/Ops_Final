@@ -1,0 +1,6 @@
+{
+  "prices": [
+    {"model": "mock/weak", "source_id": "manual-curated", "source_url": "UNKNOWN", "input_price_usd": 0.0, "output_price_usd": 0.0, "account_context": "fixture_free"},
+    {"model": "mock/mid", "source_id": "manual-curated", "source_url": "UNKNOWN", "input_price_usd": "UNKNOWN", "output_price_usd": "UNKNOWN", "account_context": "fixture_unknown"}
+  ]
+}

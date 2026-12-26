@@ -1,0 +1,11 @@
+{
+  "id": "conversation_06",
+  "shape": "text_json",
+  "messages": [
+    {"role": "user", "content": "Return a fenced JSON tool call for running tests."},
+    {"role": "assistant", "content": "```json\n{\"id\":\"call_07\",\"tool\":\"run_tests\",\"arguments\":{\"check\":\"test\"}}\n```"},
+    {"role": "user", "content": "{\"id\":\"call_07\",\"tool\":\"run_tests\",\"content\":\"2 passed\"}"}
+  ],
+  "tool_calls": "```json\n{\"id\":\"call_07\",\"tool\":\"run_tests\",\"arguments\":{\"check\":\"test\"}}\n```",
+  "tool_results": "{\"id\":\"call_07\",\"tool\":\"run_tests\",\"content\":\"2 passed\"}"
+}

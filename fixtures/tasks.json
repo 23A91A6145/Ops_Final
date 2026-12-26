@@ -1,0 +1,111 @@
+[
+  {
+    "type": "debug",
+    "task": "Fix retry behavior",
+    "expected_evidence": [
+      "docs_heavy/large_corpus.md:49-52",
+      "docs_heavy/docs/runbook.md:1-7",
+      "docs_heavy/large_corpus.md:89-92"
+    ],
+    "token_saving_target": 0.4,
+    "measured_token_saving_pct": 77.7
+  },
+  {
+    "type": "tests",
+    "task": "Add tests for safe archive extraction",
+    "expected_evidence": [
+      "python_lib/tests/test_core.py:4-5",
+      "docs_heavy/large_corpus.md:13-16"
+    ],
+    "token_saving_target": 0.4,
+    "measured_token_saving_pct": 72.4
+  },
+  {
+    "type": "docs",
+    "task": "Document variable precedence",
+    "expected_evidence": [
+      "docs_heavy/large_corpus.md:41-44",
+      "docs_heavy/README.md:1-3",
+      "docs_heavy/docs/architecture.md:9-11"
+    ],
+    "token_saving_target": 0.4,
+    "measured_token_saving_pct": 74.1
+  },
+  {
+    "type": "refactor",
+    "task": "Refactor retrieval ranking",
+    "expected_evidence": [
+      "docs_heavy/large_corpus.md:25-28",
+      "docs_heavy/docs/architecture.md:5-8",
+      "docs_heavy/large_corpus.md:65-68"
+    ],
+    "token_saving_target": 0.4,
+    "measured_token_saving_pct": 76.3
+  },
+  {
+    "type": "architecture",
+    "task": "Review context builder ordering",
+    "expected_evidence": [
+      "docs_heavy/docs/architecture.md:1-4",
+      "docs_heavy/docs/architecture.md:9-11",
+      "docs_heavy/docs/architecture.md:5-8"
+    ],
+    "token_saving_target": 0.4,
+    "measured_token_saving_pct": 69.0
+  },
+  {
+    "type": "debug",
+    "task": "Investigate stale index chunks",
+    "expected_evidence": [
+      "docs_heavy/large_corpus.md:29-32",
+      "docs_heavy/large_corpus.md:21-24",
+      "js_web_app/index.js:5-5"
+    ],
+    "token_saving_target": 0.4,
+    "measured_token_saving_pct": 76.2
+  },
+  {
+    "type": "tests",
+    "task": "Add hostile zip fixture",
+    "expected_evidence": [
+      "docs_heavy/large_corpus.md:69-72",
+      "docs_heavy/README.md:1-3",
+      "js_web_app/README.md:1-3"
+    ],
+    "token_saving_target": 0.4,
+    "measured_token_saving_pct": 78.7
+  },
+  {
+    "type": "docs",
+    "task": "Explain private folder exclusions",
+    "expected_evidence": [
+      "docs_heavy/large_corpus.md:17-20",
+      "docs_heavy/docs/architecture.md:9-11",
+      "docs_heavy/large_corpus.md:85-88"
+    ],
+    "token_saving_target": 0.4,
+    "measured_token_saving_pct": 74.0
+  },
+  {
+    "type": "boilerplate",
+    "task": "Create CLI scaffold for task intake",
+    "expected_evidence": [
+      "docs_heavy/large_corpus.md:37-40",
+      "docs_heavy/large_corpus.md:49-52",
+      "docs_heavy/docs/runbook.md:1-7"
+    ],
+    "token_saving_target": 0.4,
+    "measured_token_saving_pct": 68.2
+  },
+  {
+    "type": "architecture",
+    "task": "Design optional embedding boundary",
+    "expected_evidence": [
+      "docs_heavy/large_corpus.md:33-36",
+      "docs_heavy/docs/architecture.md:5-8",
+      "docs_heavy/docs/architecture.md:1-4"
+    ],
+    "token_saving_target": 0.4,
+    "measured_token_saving_pct": 81.8
+  }
+]

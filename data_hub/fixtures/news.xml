@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>OpenCode fixture feed</title>
+    <link>https://example.test/</link>
+    <description>Fixture RSS feed for offline tests.</description>
+    <item>
+      <title>Example model release</title>
+      <link>https://example.test/news/model-release</link>
+      <guid>fixture-model-release</guid>
+      <pubDate>Mon, 30 Nov 2026 08:00:00 GMT</pubDate>
+      <description>A short summary of a fictional model release for tests.</description>
+      <content:encoded xmlns:content="http://purl.org/rss/1.0/modules/content/">Full article body that must be ignored.</content:encoded>
+    </item>
+    <item>
+      <title>Example quota change</title>
+      <link>https://example.test/news/quota-change</link>
+      <guid>fixture-quota-change</guid>
+      <pubDate>Sun, 29 Nov 2026 08:00:00 GMT</pubDate>
+      <description>A short summary of a fictional quota change for tests.</description>
+      <content:encoded xmlns:content="http://purl.org/rss/1.0/modules/content/">Another full body that must be ignored.</content:encoded>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,27 @@
+{
+  "id": "chatcmpl-tool-fixture",
+  "object": "chat.completion",
+  "created": 1764500000,
+  "model": "ops/auto",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_fixture_1",
+            "type": "function",
+            "function": {
+              "name": "edit_file",
+              "arguments": "{\"path\":\"src/app.py\",\"content\":\"ok\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {"prompt_tokens": 20, "completion_tokens": 12, "total_tokens": 32}
+}
