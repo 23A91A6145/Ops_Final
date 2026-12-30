@@ -8,11 +8,60 @@ as a positive signal.
 
 from __future__ import annotations
 
+import math
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from ops.optimizer.classifier import TaskClassification
 from ops.optimizer.matcher import CapabilityMatch
 from ops.providers.base import ModelInfo
+
+DEFAULT_RELIABILITY = 0.8
+RELIABILITY_PRIOR_WEIGHT = 4.0
+
+
+def reliability_from_outcomes(
+    outcomes: Iterable[Mapping[str, Any]],
+    *,
+    prior: float = DEFAULT_RELIABILITY,
+    prior_weight: float = RELIABILITY_PRIOR_WEIGHT,
+) -> dict[str, float]:
+    """Compute model reliability scores from persisted evaluation outcomes.
+
+    Successful outcomes and correctness are blended, then smoothed toward a
+    neutral prior so one lucky or unlucky run cannot dominate scoring.
+    """
+    prior_value = max(0.0, min(1.0, prior))
+    weight = max(0.0, float(prior_weight))
+    scores: dict[str, float] = {}
+    for item in outcomes:
+        model_id = str(item.get("model_id") or "").strip()
+        if not model_id:
+            continue
+        attempts = max(0, int(item.get("attempts", 0) or 0))
+        if attempts == 0:
+            continue
+        successes = max(0, min(attempts, int(item.get("successes", 0) or 0)))
+        success_rate = successes / attempts
+        avg_correctness = max(0.0, min(1.0, float(item.get("avg_correctness", 0.0) or 0.0)))
+        observed = 0.75 * success_rate + 0.25 * avg_correctness
+        smoothed = (observed * attempts + prior_value * weight) / (attempts + weight)
+        scores[model_id] = round(max(0.0, min(1.0, smoothed)), 4)
+    return scores
+
+
+def compute_reliability_scores(
+    store: Any,
+    *,
+    workspace_id: str | None = None,
+) -> dict[str, float]:
+    """Load persisted evaluation outcomes and return reliability scores by model."""
+    model_outcomes = getattr(store, "model_outcomes", None)
+    if not callable(model_outcomes):
+        return {}
+    rows = model_outcomes(workspace_id=workspace_id)
+    return reliability_from_outcomes(rows)
 
 
 @dataclass(frozen=True)
@@ -80,6 +129,7 @@ def score_model(
     weights: dict[str, float] | None = None,
     quota_score: float = 1.0,
     preference_score: float = 0.0,
+    reliability_score: float | None = None,
 ) -> ModelScore:
     """Score a single model for a classified task.
 
@@ -90,6 +140,8 @@ def score_model(
         weights: Optional weight overrides for scoring dimensions
         quota_score: Quota availability score (0.0 - 1.0, 1.0 = plenty available)
         preference_score: User preference score (0.0 - 1.0)
+        reliability_score: Optional reliability score derived from persisted
+            evaluation outcomes (falls back to DEFAULT_RELIABILITY)
 
     Returns:
         ModelScore with detailed breakdown and explanation
@@ -118,8 +170,11 @@ def score_model(
     # Expected quality: use model's quality score if available
     expected_quality = model.quality if model.quality is not None else 0.5
 
-    # Reliability: based on provider stability (placeholder - all equal for now)
-    reliability = 0.8  # Default moderate reliability
+    # Reliability: persisted evaluation outcomes, or a neutral prior when unknown
+    if reliability_score is not None and math.isfinite(float(reliability_score)):
+        reliability = max(0.0, min(1.0, float(reliability_score)))
+    else:
+        reliability = DEFAULT_RELIABILITY
 
     # Context compatibility: how well the model's context fits the task
     context_compatibility = max(0.0, 1.0 - match.context_utilization) if match.context_fits else 0.0
@@ -249,6 +304,7 @@ def rank_models(
     weights: dict[str, float] | None = None,
     quota_scores: dict[str, float] | None = None,
     preference_scores: dict[str, float] | None = None,
+    reliability_scores: dict[str, float] | None = None,
 ) -> list[ModelScore]:
     """Score and rank all eligible models.
 
@@ -288,6 +344,7 @@ def rank_models(
 
         quota_score = quota_scores.get(match.model_id, 1.0) if quota_scores else 1.0
         preference_score = preference_scores.get(match.model_id, 0.0) if preference_scores else 0.0
+        reliability_score = reliability_scores.get(match.model_id) if reliability_scores else None
 
         score = score_model(
             match,
@@ -296,6 +353,7 @@ def rank_models(
             weights=weights,
             quota_score=quota_score,
             preference_score=preference_score,
+            reliability_score=reliability_score,
         )
         scores.append(score)
 

@@ -21,7 +21,7 @@ import {
   TextArea,
   TextInput,
 } from "../components/ui";
-import { api, ensureCsrf, queryKeys } from "../lib/api";
+import { api, ensureCsrf, queryKeys, hasWorkspaceAccess} from "../lib/api";
 import { useToast } from "../lib/toast-context";
 
 interface DecisionView {
@@ -166,7 +166,7 @@ export function RouterPage() {
   );
 
   const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
 
   const lab = useQuery({
     queryKey: queryKeys.routerLab,

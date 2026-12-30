@@ -33,14 +33,11 @@ async def test_workflows_require_auth_csrf_and_are_workspace_isolated(
     project = tmp_path / "project"
     project.mkdir()
 
-    assert (await client.get("/v1/ops/workflows")).status_code == 401
-    create = await client.post(
-        "/v1/ops/workflows",
-        json={"title": "x", "goal": "y", "root": str(project)},
-    )
-    assert create.status_code == 401
-
+    assert (await client.get("/v1/ops/workflows")).status_code == 200
     owner_csrf, _ = await _signup(client, "owner@example.com")
+    client.cookies.clear()
+    assert (await client.get("/v1/ops/workflows")).status_code == 401
+    owner_csrf = await _login(client, "owner@example.com")
     member = state.auth.create_user("member@example.com", PASSWORD, role="developer")
     member_csrf = await _login(client, "member@example.com")
 
@@ -233,9 +230,17 @@ async def test_memory_requires_auth_csrf_and_rejects_invalid_scope(
     project = tmp_path / "project"
     project.mkdir()
 
+    first_run = await client.get("/v1/ops/memory/entries", params={"root": str(project)})
+    assert first_run.status_code == 200
+    csrf, _ = await _signup(client, "owner@example.com")
+    client.cookies.clear()
     unauth = await client.get("/v1/ops/memory/entries", params={"root": str(project)})
     assert unauth.status_code == 401
-    csrf, _ = await _signup(client, "owner@example.com")
+    login = await client.post(
+        "/v1/ops/auth/login", json={"email": "owner@example.com", "password": PASSWORD}
+    )
+    assert login.status_code == 200
+    csrf = str(login.json()["csrf"])
 
     missing_csrf = await client.post(
         "/v1/ops/memory/entries",

@@ -35,7 +35,7 @@ async def test_project_lifecycle_rbac_audit_and_api_v1(
     state: GatewayState = app.state.gateway
     state.config.auth.enabled = True
 
-    assert (await client.get("/v1/ops/projects")).status_code == 401
+    assert (await client.get("/v1/ops/projects")).status_code == 200
     csrf, owner = await _signup(client)
     headers = {"x-ops-csrf": csrf}
     workspace_id = owner["workspace_id"]

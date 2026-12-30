@@ -132,3 +132,47 @@ class AgentEventStore:
                 }
             )
         return events
+
+    def list_since(
+        self,
+        *,
+        after_id: int = 0,
+        session_id: str | None = None,
+        workspace_id: str | None = None,
+        limit: int = 500,
+    ) -> list[dict[str, Any]]:
+        """Return persisted events with a monotonic id greater than after_id (oldest first)."""
+        clauses = ["id > ?"]
+        params: list[Any] = [max(0, int(after_id))]
+        if session_id:
+            clauses.append("session_id = ?")
+            params.append(session_id)
+        if workspace_id is not None:
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM agent_events WHERE "
+                + " AND ".join(clauses)
+                + " ORDER BY id ASC LIMIT ?",
+                (*params, max(1, min(2000, int(limit)))),
+            ).fetchall()
+        events: list[dict[str, Any]] = []
+        for row in rows:
+            try:
+                data = dict(json.loads(str(row["data_json"] or "{}")))
+            except (TypeError, ValueError):
+                data = {}
+            events.append(
+                {
+                    "id": int(row["id"]),
+                    "kind": str(row["kind"] or ""),
+                    "agent": str(row["agent"] or ""),
+                    "session_id": str(row["session_id"] or ""),
+                    "step_index": int(row["step_index"] if row["step_index"] is not None else -1),
+                    "message": str(row["message"] or ""),
+                    "data": data,
+                    "created_at": str(row["created_at"] or ""),
+                }
+            )
+        return events

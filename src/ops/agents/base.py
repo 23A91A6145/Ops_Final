@@ -118,6 +118,7 @@ class EventKind(StrEnum):
     RUN_BLOCKED = "run_blocked"
     MONITOR_REPORT = "monitor_report"
     WORKSPACE_ROLLBACK = "workspace_rollback"
+    CHECKPOINT_REWOUND = "checkpoint_rewound"
 
 
 @dataclass(frozen=True)

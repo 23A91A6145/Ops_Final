@@ -200,12 +200,16 @@ async def test_gateway_agent_run_events_survive_restart(
         with_verifier: bool = True,
         workspace_id: str | None = None,
         user_id: str | None = None,
+        mode: object = "build",
+        policy: object = None,
     ):
         return original(
             step_runner=noop_runner,
             with_verifier=False,
             workspace_id=workspace_id,
             user_id=user_id,
+            mode=mode,
+            policy=policy,
         )
 
     monkeypatch.setattr(state, "build_orchestrator", patched_build)  # type: ignore[attr-defined]

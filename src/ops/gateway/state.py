@@ -12,6 +12,7 @@ from ops.agents.events import AgentEventStore
 from ops.agents.executor import ModelStepRunner
 from ops.agents.model import ProviderTarget, ResilientModelCall
 from ops.agents.orchestrator import Orchestrator, VerificationOutcome
+from ops.agents.permissions import DEFAULT_POLICY, AgentMode, PermissionPolicy
 from ops.agents.planner import PlannerAgent
 from ops.agents.researcher import ResearcherAgent
 from ops.agents.reviewer import ReviewerAgent
@@ -98,6 +99,7 @@ class GatewayState:
     ) -> None:
         self.config = config
         self.privacy = PrivacyGate.from_config(config)
+        self.permission_policy: PermissionPolicy = DEFAULT_POLICY
         self.cost_gate = CostGate.from_config(config, store_path=config.storage.gate)
         self.secrets = secrets or SecretStore(config.storage.secret_store)
         self.catalog = catalog or CatalogStore(config.storage.sqlite)
@@ -307,6 +309,8 @@ class GatewayState:
         with_verifier: bool = True,
         workspace_id: str | None = None,
         user_id: str | None = None,
+        mode: AgentMode | str = AgentMode.BUILD,
+        policy: PermissionPolicy | None = None,
     ) -> Orchestrator:
         planner_targets = self._provider_targets("planner")
         planner_call = (
@@ -381,6 +385,8 @@ class GatewayState:
             events=events,
             step_runner=runner,
             verifier=verifier,
+            mode=mode,
+            policy=policy or self.permission_policy,
         )
 
     async def _agent_verifier(self, root: Path) -> VerificationOutcome:

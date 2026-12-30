@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from ops import __version__
 from ops.agents.approvals import ApprovalConflict, ApprovalError, ApprovalNotFound
+from ops.agents.permissions import policy_from_rules
 from ops.gate.cost_gate import CostEstimate, GateError, GateMode
 from ops.gateway.errors import OpenAIHTTPError
 from ops.gateway.state import (
@@ -36,7 +37,7 @@ from ops.optimizer.evaluator import (
 )
 from ops.optimizer.matcher import match_models_to_task
 from ops.optimizer.router import ModelRouter, RoutingContext, RoutingPolicy
-from ops.optimizer.scorer import rank_models
+from ops.optimizer.scorer import compute_reliability_scores, rank_models
 from ops.planner.deadline import Capacity, PlanPolicy, plan_schedule
 from ops.planner.estimate import estimate_steps
 from ops.providers.base import (
@@ -89,7 +90,7 @@ def _request_id(request: Request) -> str:
 
 def _guard(request: Request, *, csrf: bool = False) -> None:
     state = _state(request)
-    if not state.config.auth.enabled or not state.auth.has_users():
+    if not state.config.auth.enabled:
         return
     session = _session(state, request)
     if csrf:
@@ -964,7 +965,7 @@ async def optimizer_match(request: Request) -> dict[str, Any]:
 async def optimizer_score(request: Request) -> dict[str, Any]:
     """Score models for a classified task."""
     state = _state(request)
-    _session(state, request, required=False)
+    session = _session(state, request, required=False)
     body = await _json_body(request)
     classification = _optimizer_classify(body)
     models = _optimizer_models(state, body.get("model_ids"))
@@ -973,11 +974,15 @@ async def optimizer_score(request: Request) -> dict[str, Any]:
     )
     models_by_id = {info.id: info for info in models}
     quota_scores = {info.id: _optimizer_quota_score(state, info) for info in models}
+    reliability_scores = compute_reliability_scores(
+        state.evaluation_store, workspace_id=_evaluation_workspace(state, session)
+    )
     scores = rank_models(
         matches,
         models_by_id,
         classification,
         quota_scores=quota_scores,
+        reliability_scores=reliability_scores,
     )
     return {
         "classification": classification.as_dict(),
@@ -1034,15 +1039,18 @@ async def optimizer_route(request: Request) -> dict[str, Any]:
         allow_fallback=bool(body.get("allow_fallback", True)),
         max_fallback_attempts=max(1, _as_int(body.get("max_fallback_attempts")) or 3),
     )
+    workspace_id = session.user.workspace_id if session and state.config.auth.enabled else None
     model_router = ModelRouter(
         models=_optimizer_models(state, body.get("model_ids")),
         tracker=state.tracker,
         default_policy=policy,
+        reliability_scores=compute_reliability_scores(
+            state.evaluation_store, workspace_id=workspace_id
+        ),
     )
     decision = model_router.route(context)
     execute = bool(body.get("execute", False))
     request_id = _request_id(request)
-    workspace_id = session.user.workspace_id if session and state.config.auth.enabled else None
     session_id = str(body.get("session_id") or "").strip() or None
     if execute and state.auth.has_users():
         _require_role(state, session, "developer")
@@ -1400,12 +1408,7 @@ async def _start_optimizer_evaluation(
         raise OpenAIHTTPError(
             400, f"invalid task_type: {task_type_name}", code="invalid_request"
         ) from exc
-    if bool(body.get("live", False)):
-        raise OpenAIHTTPError(
-            400,
-            "live evaluation is not supported in this build; deterministic mock evaluation only",
-            code="live_evaluation_unsupported",
-        )
+    live = bool(body.get("live", False))
     all_cases = [case for case in BenchmarkSuite.all_benchmarks() if case.task_type == task_type]
     if not all_cases:
         raise OpenAIHTTPError(
@@ -1444,9 +1447,25 @@ async def _start_optimizer_evaluation(
             "quality": info.quality,
             "latency_ms": info.latency_ms,
             "price_in": info.price_in,
+            "price_out": info.price_out,
         }
         for info in selected_models
     ]
+    credentials: dict[str, str] = {}
+    if live:
+        for provider_name in sorted({info.provider for info in selected_models}):
+            provider_config = state.config.providers.get(provider_name)
+            if provider_config is None or provider_config.kind == "mock":
+                continue
+            secret = state.secrets.get(provider_name, provider_config.api_key_env)
+            if secret:
+                credentials[provider_name] = secret
+        if not credentials:
+            raise OpenAIHTTPError(
+                400,
+                "live evaluation requires configured provider credentials",
+                code="live_credentials_required",
+            )
     model_records = [{"model_id": info.id, "provider": info.provider} for info in selected_models]
     eval_id = f"eval_{uuid.uuid4().hex[:16]}"
     state.evaluation_store.create(
@@ -1454,18 +1473,22 @@ async def _start_optimizer_evaluation(
         task_type=task_type.value,
         benchmark_version=BENCHMARK_VERSION,
         models=model_records,
-        live=False,
+        live=live,
         workspace_id=workspace_id,
         user_id=user_id,
         status="running",
     )
     try:
-        engine = EvaluationEngine(models=model_payloads)
+        engine = EvaluationEngine(
+            models=model_payloads,
+            provider_configs=dict(state.config.providers),
+        )
         result = engine.evaluate(
             task_type=task_type,
             cases=cases,
             model_ids=[info.id for info in selected_models],
-            live=False,
+            live=live,
+            credentials=credentials or None,
             eval_id=eval_id,
         )
         result_dicts = [item.as_dict() for item in result.results]
@@ -1494,7 +1517,7 @@ async def _start_optimizer_evaluation(
 @router.post("/v1/ops/optimizer/evaluate")
 @router.post("/v1/ops/optimizer/evaluations")
 async def optimizer_evaluate(request: Request) -> dict[str, Any]:
-    """Start and persist a deterministic benchmark evaluation (mock mode only)."""
+    """Start and persist an evaluation; mock by default, live with configured credentials."""
     _guard(request, csrf=True)
     state = _state(request)
     session = _session(state, request, required=False)
@@ -1976,6 +1999,25 @@ async def get_task(request: Request, task_id: str) -> dict[str, Any]:
         raise OpenAIHTTPError(404, str(exc), code="not_found") from exc
 
 
+@router.post("/v1/ops/demo/run")
+async def run_demo(request: Request, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    from ops.agents.demo import run_forced_limit_demo
+
+    _guard(request, csrf=True)
+    state = _state(request)
+    session = _session(state, request, required=False)
+    workspace_id = session.user.workspace_id if session and state.config.auth.enabled else None
+    body = payload or {}
+    try:
+        root = state.tasks.resolve_project_root(
+            str(body.get("project_root", ".")), workspace_id=workspace_id
+        )
+    except ValueError as exc:
+        raise OpenAIHTTPError(400, str(exc), code="invalid_project_root") from exc
+    session_id = str(body.get("session_id") or "").strip() or f"demo-{uuid.uuid4().hex[:8]}"
+    return await run_forced_limit_demo(state.config, project_root=root, session_id=session_id)
+
+
 @router.post("/v1/ops/agents/run")
 async def run_agents(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
     _guard(request, csrf=True)
@@ -1993,10 +2035,23 @@ async def run_agents(request: Request, payload: dict[str, Any]) -> dict[str, Any
     except ValueError as exc:
         raise OpenAIHTTPError(400, str(exc), code="invalid_project_root") from exc
     session_id = str(payload.get("session_id") or "").strip() or None
+    raw_mode = str(payload.get("mode") or "build").strip().lower()
+    if raw_mode not in {"plan", "build"}:
+        raise OpenAIHTTPError(400, f"invalid mode: {raw_mode}", code="invalid_mode")
+    try:
+        policy = (
+            policy_from_rules(payload.get("permission_rules"))
+            if payload.get("permission_rules") is not None
+            else None
+        )
+    except ValueError as exc:
+        raise OpenAIHTTPError(400, str(exc), code="invalid_permission_rules") from exc
     orchestrator = state.build_orchestrator(
         with_verifier=bool(payload.get("verify", False)),
         workspace_id=workspace_id,
         user_id=session.user.id if session else None,
+        mode=raw_mode,
+        policy=policy,
     )
     task_id = str(payload.get("task_id") or "").strip() or None
     run = await orchestrator.run(
@@ -2140,6 +2195,37 @@ async def decide_approval(
         **record.as_dict(),
         "resume_required": record.state in {"approved", "rejected"},
     }
+
+
+@router.post("/v1/ops/approvals/{approval_id}/files")
+async def decide_approval_file(
+    request: Request, approval_id: str, payload: dict[str, Any]
+) -> dict[str, Any]:
+    _guard(request, csrf=True)
+    state = _state(request)
+    session = _session(state, request, required=False)
+    if state.auth.has_users():
+        _require_role(state, session, "developer")
+    workspace_id = session.user.workspace_id if session and state.config.auth.enabled else None
+    path = str(payload.get("path") or "").strip()
+    decision = str(payload.get("decision") or "").strip()
+    note = str(payload.get("note") or "")
+    try:
+        record = state.approvals.decide_file(
+            approval_id,
+            path,
+            decision,
+            actor=session.user.email if session else "local",
+            note=note,
+            workspace_id=workspace_id,
+        )
+    except ApprovalNotFound as exc:
+        raise OpenAIHTTPError(404, str(exc), code="not_found") from exc
+    except ApprovalConflict as exc:
+        raise OpenAIHTTPError(409, str(exc), code="approval_conflict") from exc
+    except ApprovalError as exc:
+        raise OpenAIHTTPError(422, str(exc), code="invalid_file_decision") from exc
+    return record.as_dict()
 
 
 @router.get("/v1/ops/memory/{session_id}")

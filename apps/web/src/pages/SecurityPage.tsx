@@ -11,11 +11,11 @@ import {
   Spinner,
   Stat,
 } from "../components/ui";
-import { api, queryKeys } from "../lib/api";
+import { api, queryKeys, hasWorkspaceAccess} from "../lib/api";
 
 export function SecurityPage() {
   const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
   const user = auth.data?.user ?? null;
   const canAdmin = Boolean(
     signedIn && (user?.is_admin || user?.role === "admin" || user?.role === "owner"),

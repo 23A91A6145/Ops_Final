@@ -11,7 +11,7 @@ import {
   Spinner,
   Stat,
 } from "../components/ui";
-import { api, queryKeys } from "../lib/api";
+import { api, queryKeys, hasWorkspaceAccess} from "../lib/api";
 
 const AGENTS = [
   {
@@ -52,7 +52,7 @@ function eventKey(event: AgentEventRecord, index: number): string {
 
 export function AgentsPage() {
   const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
   const dashboard = useQuery({
     queryKey: queryKeys.dashboard,
     queryFn: () => api.dashboard(),

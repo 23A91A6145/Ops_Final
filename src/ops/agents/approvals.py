@@ -367,6 +367,55 @@ class ApprovalStore:
             raise ApprovalNotFound(f"approval not found: {approval_id}")
         return updated
 
+    def decide_file(
+        self,
+        approval_id: str,
+        path: str,
+        decision: str,
+        *,
+        actor: str | None = None,
+        note: str = "",
+        workspace_id: str | None = None,
+    ) -> ApprovalRecord:
+        value = str(decision).strip().lower()
+        if value in {"accept", "accepted", "approve", "approved"}:
+            normalized = "accepted"
+        elif value in {"reject", "rejected"}:
+            normalized = "rejected"
+        else:
+            raise ApprovalError(f"unknown file decision: {decision}")
+        current = self.get(approval_id, workspace_id=workspace_id)
+        if current is None:
+            raise ApprovalNotFound(f"approval not found: {approval_id}")
+        if current.state != "pending":
+            raise ApprovalConflict(f"approval already {current.state}")
+        cleaned = str(path or "").strip()
+        if cleaned not in current.files:
+            raise ApprovalError(f"path not part of approval: {cleaned}")
+        payload = dict(current.payload)
+        decisions = dict(payload.get("file_decisions") or {})
+        decisions[cleaned] = normalized
+        payload["file_decisions"] = decisions
+        now = datetime.now(UTC).isoformat()
+        encoded = json.dumps(payload, sort_keys=True)
+        clauses = ["id = ?", "state = 'pending'"]
+        params: list[Any] = [encoded, now, approval_id]
+        if workspace_id is not None:
+            clauses.append("workspace_id = ?")
+            params.append(workspace_id)
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE approvals SET payload_json = ?, updated_at = ? WHERE "
+                + " AND ".join(clauses),
+                tuple(params),
+            )
+        if cursor.rowcount == 0:
+            raise ApprovalConflict("approval was already decided")
+        updated = self.get(approval_id, workspace_id=workspace_id)
+        if updated is None:
+            raise ApprovalNotFound(f"approval not found: {approval_id}")
+        return updated
+
     def delete(self, session_id: str) -> int:
         with self._connect() as connection:
             cursor = connection.execute("DELETE FROM approvals WHERE session_id = ?", (session_id,))

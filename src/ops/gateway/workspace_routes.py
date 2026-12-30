@@ -14,6 +14,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from ops.agents.base import AgentEvent, EventKind
+from ops.agents.permissions import RuleAction
 from ops.agents.git_tools import (
     GitError,
     GitWorkspace,
@@ -76,6 +77,11 @@ class TerminalRequest(StrictModel):
 class RollbackRequest(StrictModel):
     change_id: str = Field(min_length=1, max_length=128)
     root: str | None = None
+    confirm: bool = False
+
+
+class CheckpointRewindRequest(StrictModel):
+    checkpoint_id: str = Field(min_length=1, max_length=128)
     confirm: bool = False
 
 
@@ -602,11 +608,143 @@ async def workspace_rollback(request: Request, payload: RollbackRequest) -> dict
     }
 
 
+@router.post("/v1/ops/checkpoints/{session_id}/rewind")
+async def checkpoint_rewind(
+    request: Request, session_id: str, payload: CheckpointRewindRequest
+) -> dict[str, Any]:
+    state = _state(request)
+    session, workspace_id = _scope(state, request)
+    checkpoints = state.checkpoints.list(session_id, limit=200, workspace_id=workspace_id)
+    checkpoint = next(
+        (item for item in checkpoints if item.checkpoint_id == payload.checkpoint_id), None
+    )
+    if checkpoint is None:
+        raise OpenAIHTTPError(404, "checkpoint not found for session", code="no_checkpoint")
+    if not payload.confirm:
+        raise OpenAIHTTPError(
+            409,
+            "rewind requires explicit confirmation",
+            code="confirmation_required",
+        )
+    root = str(checkpoint.payload.get("project_root") or ".")
+    workspace = _workspace(state, root, workspace_id)
+    records = state.workspace_history.list(
+        workspace_id=workspace_id,
+        project_root=str(workspace.root),
+        session_id=session_id,
+        limit=200,
+    )
+    targets = [
+        record
+        for record in records
+        if not record.rolled_back_at
+        and record.origin != "rollback"
+        and record.created_at > checkpoint.created_at
+    ]
+    try:
+        for record in targets:
+            current_exists, current_hash = workspace.sha256(record.path)
+            expected_exists = bool(record.after_sha256)
+            if current_exists != expected_exists or current_hash != record.after_sha256:
+                raise OpenAIHTTPError(
+                    409,
+                    f"workspace changed since this save; rewind blocked at {record.path}",
+                    code="rollback_conflict",
+                )
+    except WorkspaceError as exc:
+        raise OpenAIHTTPError(400, str(exc), code="invalid_rewind") from exc
+    actor = _actor(session)
+    rolled_back: list[dict[str, Any]] = []
+    for record in targets:
+        try:
+            if record.before_exists:
+                restored = workspace.write(
+                    record.path, record.before_content, expected_sha256=record.after_sha256
+                )
+            else:
+                restored = workspace.remove(record.path, expected_sha256=record.after_sha256)
+        except WorkspaceError as exc:
+            raise OpenAIHTTPError(409, str(exc), code="rollback_conflict") from exc
+        rewind_record = state.workspace_history.record(
+            workspace_id=workspace_id,
+            project_root=str(workspace.root),
+            path=restored.path,
+            action="rewind",
+            before_exists=restored.before_exists,
+            before_content=restored.before_text,
+            before_sha256=restored.before_sha256,
+            after_sha256=restored.after_sha256,
+            diff=restored.diff,
+            actor_id=actor,
+            session_id=session_id,
+            task_id=record.task_id or None,
+            run_id=record.run_id or None,
+            agent_id="checkpoint",
+            approval_id=record.approval_id or None,
+            origin="rollback",
+        )
+        state.workspace_history.mark_rolled_back(record.change_id, rewind_record.change_id)
+        rolled_back.append(
+            {
+                "change_id": record.change_id,
+                "rollback_change_id": rewind_record.change_id,
+                "path": record.path,
+                "diff": restored.diff,
+            }
+        )
+    state.agent_events.record(
+        AgentEvent(
+            kind=EventKind.CHECKPOINT_REWOUND.value,
+            agent="checkpoint",
+            session_id=session_id,
+            step_index=checkpoint.step_index,
+            message=f"Rewound to checkpoint at step {checkpoint.step_index}",
+            data={
+                "checkpoint_id": checkpoint.checkpoint_id,
+                "rolled_back": [item["change_id"] for item in rolled_back],
+                "files": [item["path"] for item in rolled_back],
+            },
+        ),
+        workspace_id=workspace_id,
+        user_id=actor,
+    )
+    state.auth.record_audit(
+        workspace_id,
+        actor,
+        "checkpoint.rewind",
+        target=session_id,
+        metadata={
+            "checkpoint_id": checkpoint.checkpoint_id,
+            "rolled_back": [item["change_id"] for item in rolled_back],
+        },
+    )
+    return {
+        "rewound": True,
+        "session_id": session_id,
+        "checkpoint_id": checkpoint.checkpoint_id,
+        "step_index": checkpoint.step_index,
+        "rolled_back": rolled_back,
+    }
+
+
 @router.post("/v1/ops/workspace/terminal")
 async def workspace_terminal(request: Request, payload: TerminalRequest) -> dict[str, Any]:
     state = _state(request)
     session, workspace_id = _scope(state, request)
     workspace = _workspace(state, payload.root, workspace_id)
+    decision = state.permission_policy.decide("shell", payload.command, mode="build")
+    if decision.action is RuleAction.DENY:
+        raise OpenAIHTTPError(
+            403,
+            f"command denied by permission rule: {decision.reason}",
+            code="permission_denied",
+        )
+    if decision.action is RuleAction.ASK:
+        raise OpenAIHTTPError(
+            409,
+            f"command requires approval ({decision.reason})",
+            code="approval_required",
+        )
     result = state.verifier.run(workspace.root, payload.command, check="terminal")
     executable = result.command[0] if result.command else ""
     state.auth.record_audit(

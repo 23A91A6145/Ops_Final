@@ -99,11 +99,13 @@ class ModelRouter:
         tracker: QuotaTracker | None = None,
         default_policy: RoutingPolicy = RoutingPolicy.AUTO,
         weights: dict[str, float] | None = None,
+        reliability_scores: dict[str, float] | None = None,
     ) -> None:
         self.models_by_id: dict[str, ModelInfo] = {m.id: m for m in models}
         self.models = list(models)
         self.tracker = tracker
         self.default_policy = default_policy
+        self.reliability_scores = dict(reliability_scores or {})
         self.weights = weights or {
             "task_suitability": 0.20,
             "capability_match": 0.20,
@@ -188,6 +190,7 @@ class ModelRouter:
                     weights=self.weights,
                     quota_score=self._get_quota_score(match.model_id),
                     preference_score=self._get_preference_score(match.model_id),
+                    reliability_score=self.reliability_scores.get(match.model_id),
                 )
                 for match in eligible_matches
             ]
@@ -213,6 +216,7 @@ class ModelRouter:
                     weights=self.weights,
                     quota_score=self._get_quota_score(m.model_id),
                     preference_score=self._get_preference_score(m.model_id),
+                    reliability_score=self.reliability_scores.get(m.model_id),
                 )
                 for m in eligible_matches
             ]
@@ -232,6 +236,7 @@ class ModelRouter:
                     weights=self.weights,
                     quota_score=self._get_quota_score(m.model_id),
                     preference_score=self._get_preference_score(m.model_id),
+                    reliability_score=self.reliability_scores.get(m.model_id),
                 )
                 for m in eligible_matches
             ]
@@ -252,6 +257,7 @@ class ModelRouter:
                     weights=self.weights,
                     quota_score=self._get_quota_score(m.model_id),
                     preference_score=self._get_preference_score(m.model_id),
+                    reliability_score=self.reliability_scores.get(m.model_id),
                 )
                 for m in eligible_matches
                 if m.match_score > 0.5  # Must be reasonably capable
@@ -277,6 +283,7 @@ class ModelRouter:
                         weights=self.weights,
                         quota_score=self._get_quota_score(m.model_id),
                         preference_score=self._get_preference_score(m.model_id),
+                        reliability_score=self.reliability_scores.get(m.model_id),
                     )
                     for m in local_models
                 ]
@@ -304,6 +311,7 @@ class ModelRouter:
                             weights=self.weights,
                             quota_score=self._get_quota_score(m.model_id),
                             preference_score=self._get_preference_score(m.model_id),
+                            reliability_score=self.reliability_scores.get(m.model_id),
                         )
                         for m in provider_models
                     ]
@@ -331,6 +339,7 @@ class ModelRouter:
                     weights=self.weights,
                     quota_score=self._get_quota_score(m.model_id),
                     preference_score=self._get_preference_score(m.model_id),
+                    reliability_score=self.reliability_scores.get(m.model_id),
                 )
                 for m in eligible_matches
             ]
@@ -350,6 +359,7 @@ class ModelRouter:
                 weights=self.weights,
                 quota_score=self._get_quota_score(m.model_id),
                 preference_score=self._get_preference_score(m.model_id),
+                reliability_score=self.reliability_scores.get(m.model_id),
             )
             for m in eligible_matches
         ]

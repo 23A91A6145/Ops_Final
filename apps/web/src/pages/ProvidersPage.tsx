@@ -13,7 +13,7 @@ import {
   Spinner,
   Stat,
 } from "../components/ui";
-import { api, ensureCsrf, queryKeys } from "../lib/api";
+import { api, ensureCsrf, queryKeys, hasWorkspaceAccess} from "../lib/api";
 import { useToast } from "../lib/toast-context";
 
 type CheckMode = "test" | "probe";
@@ -153,7 +153,7 @@ export function ProvidersPage() {
   const [pendingKey, setPendingKey] = useState<string | null>(null);
 
   const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
   const role = auth.data?.user?.role;
   const canManage = Boolean(
     signedIn && (auth.data?.user?.is_admin || role === "admin" || role === "owner"),

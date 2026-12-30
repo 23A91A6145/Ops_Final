@@ -399,6 +399,8 @@ async def test_gateway_approval_decision_endpoints(
         with_verifier: bool = True,
         workspace_id: str | None = None,
         user_id: str | None = None,
+        mode: object = "build",
+        policy: object = None,
     ):
         runner = CodingStepRunner(
             _model_call(
@@ -415,6 +417,8 @@ async def test_gateway_approval_decision_endpoints(
             with_verifier=with_verifier,
             workspace_id=workspace_id,
             user_id=user_id,
+            mode=mode,
+            policy=policy,
         )
 
     monkeypatch.setattr(state, "build_orchestrator", patched_build)  # type: ignore[attr-defined]

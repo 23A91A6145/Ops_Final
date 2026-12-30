@@ -17,7 +17,7 @@ No new critical or high-severity issue was identified in this review of the loca
 | Secret storage | OS keyring first, encrypted fallback file under `.ops/keys`; keys never logged/returned/SQLite-stored | `src/ops/secrets/*`, `PROVIDER_SUPPORT_MATRIX.md`, provider tests — **IMPLEMENTED / VERIFIED LOCALLY** |
 | Provider safety | HTTPS-only (except loopback Ollama), URL validation at config and runtime updates, timeouts/connection limits, explicit capability rejection, sanitized errors | `src/ops/providers/urls.py`, `providers/openai_compatible.py`, `capabilities.py` — **IMPLEMENTED / VERIFIED LOCALLY (fixtures/mock; live blocked)** |
 | Privacy / paid gate | `free_only`, `local_only`, paid consent + daily cap defaults, private/no-training filtering | `src/ops/config.py`, `src/ops/gate/`, `src/ops/router/policy.py` — **IMPLEMENTED / VERIFIED LOCALLY** |
-| Agents/workspace | Runs bounded/checkpointed; approvals for high-risk/paid; workspace/terminal/git rooted and allow-listed via verifier runner | `src/ops/agents/*`, `src/ops/verifier/runner.py`, `workspace_routes.py` — **IMPLEMENTED / VERIFIED LOCALLY** |
+| Agents/workspace | Runs bounded/checkpointed; approvals for high-risk/paid; workspace/terminal/git rooted and allow-listed via verifier runner, executed in fail-closed `bwrap` + POSIX `rlimit` by default (`sandbox_required=True`, `allow_network=False`) | `src/ops/agents/*`, `src/ops/verifier/{runner,sandbox}.py`, `workspace_routes.py` — **IMPLEMENTED / VERIFIED LOCALLY (host kernel)** |
 | Redaction/export | Secret/path redaction in analytics/exports/errors; account export omits secrets | lifecycle acceptance `25/25` — **VERIFIED LOCALLY** |
 | Startup tooling | Scripts never print keys; config files seeded from examples; Vite/gateway probes expose only local health/version | `scripts/*.sh`, `tests/unit/test_startup_lifecycle.py` — **VERIFIED LOCALLY** |
 
@@ -25,7 +25,7 @@ No new critical or high-severity issue was identified in this review of the loca
 
 | Item | Status | Note |
 |---|---|---|
-| OS-level execution sandbox | **NOT SUPPORTED** | Allow-listed rooted execution is not isolation. Do not run untrusted code under the assumption of sandboxing. |
+| OS-level execution sandbox | **PARTIAL — VERIFIED LOCALLY** | `Verifier.run` and `/v1/ops/workspace/terminal` default to fail-closed `bwrap` + POSIX `rlimit` (network off, isolated `/tmp`, read-only system binds, cleared env); verified on host kernel only, no independent audit, and fails closed (`sandbox_status="unavailable"`) where unprivileged namespaces are unavailable. |
 | External penetration test / formal audit | **BLOCKED** | Not performed. |
 | MFA/OAuth, RLS, multi-tenant DB isolation | **NOT SUPPORTED** | Local single-owner/small-team model only. |
 | Live provider key/endpoint validation | **BLOCKED** | Requires user-supplied credentials; only fixture/mock transport tested. |
@@ -36,22 +36,21 @@ No new critical or high-severity issue was identified in this review of the loca
 
 ## Execution isolation review (2026-12-22)
 
-This review inspected `src/ops/verifier/runner.py`, `src/ops/agents/workspace.py`, `src/ops/agents/git_tools.py`, and `src/ops/gateway/workspace_routes.py`. These are **application-level guardrails**, not an OS sandbox.
+This review inspected `src/ops/verifier/runner.py`, `src/ops/agents/workspace.py`, `src/ops/agents/git_tools.py`, and `src/ops/gateway/workspace_routes.py`. It covers application-level guardrails plus the fail-closed `bwrap` execution policy added in Phase 8.5 (details below); isolation is verified on the host kernel only and is not an independent audit.
 
 ### Currently guarded
 - **Subprocess invocation:** `Verifier.run` and `GitWorkspace` use `shell=False`, `stdin=subprocess.DEVNULL`, `close_fds=True`, minimal env allow-list, and wall-clock `timeout_seconds` with output truncation (`max_output_chars`).
-- **Command & path validation:** `Verifier._tokenize` / `_validate` reject shell metacharacters (`;&|\`$<>\n\r\0`), non-allow-listed executables, absolute paths, `..` traversal, and resolved paths escaping `project_root`.
+- **Command & path validation:** `Verifier._tokenize` / `_validate` reject shell metacharacters (`;&|\`$<>\n\r\0`), non-allow-listed executables, absolute paths, `..` traversal, and resolved paths escaping `project_root`; flag-embedded values (`--flag=path`, `-c=/etc/...`) are validated too.
+- **OS sandbox & limits (default-on):** `Verifier.run` and `/v1/ops/workspace/terminal` execute inside `bwrap` (`--unshare-net`, `--unshare-pid/ipc/uts`, workspace-scoped binds, read-only system binds, cleared env, isolated `/tmp`, `--die-with-parent`) with POSIX `RLIMIT_CPU`/`RLIMIT_FSIZE`/`RLIMIT_NOFILE`, and **fail closed** (`sandbox_status="unavailable"`) when namespaces are unavailable. `GitWorkspace._run` passes `-c core.hooksPath=/dev/null -c core.fsmonitor=false` with `GIT_CONFIG_NOSYSTEM=1`.
 - **Workspace file guards:** `Workspace` blocks repository metadata paths (`.git`, `.hg`, `.svn`) and secret filenames (`.env*`), and enforces optional `expected_sha256` optimistic concurrency on writes, replacements, and deletes.
 - **Rollback authorization & safety:** `POST /v1/ops/workspace/rollback/preview` and `POST /v1/ops/workspace/rollback` require CSRF, `developer` role, workspace scoping, explicit `confirm=true` (`409 confirmation_required`), and unchanged `after_sha256` (`409 rollback_conflict`); rollbacks record a persisted `workspace_rollback` trace event and auth audit entry.
 
-### Not yet sandboxed
-- **No OS-level isolation / container / VM:** Subprocesses execute directly as the current OS user with host filesystem, process, and network access.
-- **No seccomp / AppArmor / Linux namespaces / chroot:** Allow-listed interpreters (e.g., `python`, `pytest`, `node`) can execute arbitrary code inside project files or tests.
-- **No network egress restriction:** Subprocesses launched by verifier checks can make arbitrary outbound network connections.
-- **No CPU / memory / disk / fork (`rlimit` / cgroup) limits:** Only wall-clock timeout and stdout tail truncation are enforced.
-- **Argument-flag path limitation:** `Verifier._validate` skips tokens starting with `-` (e.g., `--config=/etc/...`) and tokens without path separators; it cannot restrict what an executed script opens internally.
-- **Inherited `HOME` and `TMPDIR`:** Subprocesses can read and write the user's `HOME` and `TMPDIR` directories.
-- **Same-user privilege boundary:** No dedicated unprivileged runner UID or read-only bind mounts.
+### Residual isolation limits
+- **Namespaces + rlimits only:** No seccomp, AppArmor, cgroup, container, or VM isolation; host-kernel verification only.
+- **Allow-listed interpreters still execute arbitrary workspace code:** They run under `bwrap` with the workspace bound and network off by default, but scripts may open any file made visible inside the sandbox.
+- **No host-level egress firewall:** Network isolation relies on `--unshare-net`; `allow_network=True` / `sandbox_required=False` can be configured explicitly by the operator.
+- **Trusted internal operations stay outside the sandbox:** `service.py`, `version_info.py`, CLI version check, and the `bwrap` probe are documented separately.
+- **Same-user privilege boundary:** No dedicated runner UID; no independent penetration test; environments without unprivileged user namespaces fail closed and cannot run verifier/terminal checks.
 
 ## Hardened research data fetcher (`src/ops/hub/fetch.py`, 2026-12-22)
 

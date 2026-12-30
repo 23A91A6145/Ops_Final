@@ -101,9 +101,17 @@ def _user_dict(user: User) -> dict[str, Any]:
     }
 
 
+def _local_first_run(state: GatewayState, request: Request) -> bool:
+    """Allow local, account-free access until the first account is created."""
+    if not state.config.auth.enabled or state.auth.has_users():
+        return False
+    client = request.client
+    return client is not None and is_loopback(client.host)
+
+
 def _require_role(state: GatewayState, session: Session | None, minimum: str) -> None:
     if session is None:
-        if state.config.auth.enabled:
+        if state.config.auth.enabled and state.auth.has_users():
             raise OpenAIHTTPError(
                 401,
                 "local sign-in required",
@@ -135,12 +143,18 @@ def _auth_error(exc: AuthError) -> OpenAIHTTPError:
     return OpenAIHTTPError(exc.status_code, str(exc), error_type=error_type, code=exc.code)
 
 
-def _session(state: GatewayState, request: Request, *, required: bool = True) -> Session | None:
+def _session(
+    state: GatewayState,
+    request: Request,
+    *,
+    required: bool = True,
+    allow_local: bool = True,
+) -> Session | None:
     if not state.config.auth.enabled:
         return None
     token = request.cookies.get(state.config.auth.cookie_name)
     session = state.auth.resolve_session(token)
-    if session is None and required:
+    if session is None and required and not (allow_local and _local_first_run(state, request)):
         raise OpenAIHTTPError(
             401,
             "local sign-in required",
@@ -651,7 +665,6 @@ async def auth_logout(request: Request) -> JSONResponse:
 async def auth_session(request: Request) -> dict[str, Any]:
     state = _state(request)
     session = _session(state, request)
-    assert session is not None or not state.config.auth.enabled
     workspace_id = session.user.workspace_id if session else None
     include_members = (
         session is not None and ROLE_RANK.get(session.user.role, -1) >= ROLE_RANK["admin"]
@@ -673,7 +686,7 @@ async def auth_verify_request(request: Request) -> dict[str, Any]:
     state = _state(request)
     if not state.config.auth.enabled:
         raise OpenAIHTTPError(403, "accounts are disabled", code="auth_disabled")
-    session = _session(state, request)
+    session = _session(state, request, allow_local=False)
     assert session is not None
     _require_csrf(state, request, session)
     if session.user.email_verified:
@@ -742,7 +755,7 @@ async def auth_reset(request: Request, payload: ResetPayload) -> dict[str, Any]:
 @router.post("/v1/ops/auth/members")
 async def auth_invite(request: Request, payload: InvitePayload) -> dict[str, Any]:
     state = _state(request)
-    session = _session(state, request)
+    session = _session(state, request, allow_local=False)
     assert session is not None
     _require_csrf(state, request, session)
     _require_role(state, session, "admin")
@@ -772,7 +785,7 @@ async def auth_invite(request: Request, payload: InvitePayload) -> dict[str, Any
 @router.get("/v1/ops/auth/members")
 async def auth_members(request: Request) -> dict[str, Any]:
     state = _state(request)
-    session = _session(state, request)
+    session = _session(state, request, allow_local=False)
     assert session is not None
     _require_role(state, session, "admin")
     return {
@@ -784,7 +797,7 @@ async def auth_members(request: Request) -> dict[str, Any]:
 @router.put("/v1/ops/auth/members/{user_id}/role")
 async def auth_member_role(request: Request, user_id: str, payload: RolePayload) -> dict[str, Any]:
     state = _state(request)
-    session = _session(state, request)
+    session = _session(state, request, allow_local=False)
     assert session is not None
     _require_csrf(state, request, session)
     if payload.role not in ROLES:
@@ -799,7 +812,7 @@ async def auth_member_role(request: Request, user_id: str, payload: RolePayload)
 @router.get("/v1/ops/auth/audit")
 async def auth_audit(request: Request, limit: int = 50) -> dict[str, Any]:
     state = _state(request)
-    session = _session(state, request)
+    session = _session(state, request, allow_local=False)
     assert session is not None
     _require_role(state, session, "admin")
     return {
@@ -811,7 +824,7 @@ async def auth_audit(request: Request, limit: int = 50) -> dict[str, Any]:
 @router.get("/v1/ops/account/export")
 async def account_export(request: Request) -> dict[str, Any]:
     state = _state(request)
-    session = _session(state, request)
+    session = _session(state, request, allow_local=False)
     workspace_id = session.user.workspace_id if session else state.auth.default_workspace_id()
     user_id = session.user.id if session else "local"
     projects = state.projects.list_projects(workspace_id, include_archived=True, limit=500)
@@ -850,7 +863,7 @@ async def account_export(request: Request) -> dict[str, Any]:
 @router.delete("/v1/ops/auth/account")
 async def auth_delete_account(request: Request, payload: DeleteAccountPayload) -> JSONResponse:
     state = _state(request)
-    session = _session(state, request)
+    session = _session(state, request, allow_local=False)
     assert session is not None
     _require_csrf(state, request, session)
     try:
@@ -1132,36 +1145,65 @@ async def ops_events(request: Request) -> StreamingResponse:
     session = _session(state, request)
     workspace_id = session.user.workspace_id if session else None
     once = request.query_params.get("once") in {"1", "true", "yes"}
+    session_filter = str(request.query_params.get("session_id") or "").strip() or None
     interval = state.config.studio.event_interval_seconds
-    last_event_id = request.headers.get("last-event-id") or "0"
+    raw_last = request.headers.get("last-event-id") or request.query_params.get("last_event_id")
+    has_last_event_id = raw_last is not None and str(raw_last).strip() != ""
+    try:
+        last_event_id = max(0, int(str(raw_last or "0")))
+    except ValueError:
+        last_event_id = 0
+
+    def _snapshot_payload() -> dict[str, Any]:
+        now = time.time()
+        return {
+            "type": "snapshot",
+            "at": datetime.fromtimestamp(now, tz=UTC).isoformat(),
+            "data": {
+                "mode": state.cost_gate.mode.value,
+                "gate": state.cost_gate.snapshot(now=now, workspace_id=workspace_id),
+                "quotas": _quota_rows(state, now=now),
+                "forecasts": _forecast_rows(state, now=now),
+                "decisions": _decision_rows(state, limit=5, workspace_id=workspace_id),
+                "agent_events": _agent_events(state, limit=5, workspace_id=workspace_id),
+                "is_estimate": True,
+            },
+        }
 
     async def stream() -> Any:
         nonlocal last_event_id
+        if not has_last_event_id:
+            yield f"id: 0\ndata: {json.dumps(_snapshot_payload())}\n\n".encode()
         while True:
             if await request.is_disconnected():
                 break
-            now = time.time()
-            payload = {
-                "type": "snapshot",
-                "at": datetime.fromtimestamp(now, tz=UTC).isoformat(),
-                "data": {
-                    "mode": state.cost_gate.mode.value,
-                    "gate": state.cost_gate.snapshot(now=now, workspace_id=workspace_id),
-                    "quotas": _quota_rows(state, now=now),
-                    "forecasts": _forecast_rows(state, now=now),
-                    "decisions": _decision_rows(state, limit=5, workspace_id=workspace_id),
-                    "agent_events": _agent_events(state, limit=5, workspace_id=workspace_id),
-                    "is_estimate": True,
-                },
-            }
-            last_event_id = str(int(now * 1000))
-            yield f"id: {last_event_id}\ndata: {json.dumps(payload)}\n\n".encode()
+            rows = state.agent_events.list_since(
+                after_id=last_event_id,
+                session_id=session_filter,
+                workspace_id=workspace_id,
+                limit=500,
+            )
+            for event in rows:
+                event_id = int(event["id"])
+                payload = {
+                    "type": "agent_event",
+                    "at": event.get("created_at") or datetime.now(UTC).isoformat(),
+                    "data": event,
+                }
+                last_event_id = event_id
+                yield f"id: {event_id}\ndata: {json.dumps(payload)}\n\n".encode()
             if once:
                 break
+            if len(rows) == 500:
+                continue
             await asyncio.sleep(interval)
 
     return StreamingResponse(
         stream(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
     )

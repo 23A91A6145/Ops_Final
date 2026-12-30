@@ -15,7 +15,7 @@ import {
   TextArea,
   TextInput,
 } from "../components/ui";
-import { api, ensureCsrf, queryKeys } from "../lib/api";
+import { api, ensureCsrf, queryKeys, hasWorkspaceAccess} from "../lib/api";
 import { useToast } from "../lib/toast-context";
 
 function safeHttpUrl(raw: string | null | undefined): string | null {
@@ -36,7 +36,7 @@ export function ResearchPage() {
   const [result, setResult] = useState<ResearchResponse | null>(null);
 
   const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
   const sources = useQuery({
     queryKey: queryKeys.hubSources,
     queryFn: () => api.hubSources({ limit: 25, offset: 0 }),

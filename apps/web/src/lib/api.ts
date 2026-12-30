@@ -1,5 +1,17 @@
 import { QueryClient } from "@tanstack/react-query";
+import type { AuthStatus } from "@ops/contracts";
 import { createOpsClient } from "@ops/sdk";
+
+export function isLocalFirstRun(auth?: AuthStatus | null): boolean {
+  return Boolean(auth && !auth.signed_in && !auth.has_users);
+}
+
+export function hasWorkspaceAccess(auth?: AuthStatus | null): boolean {
+  if (!auth) {
+    return false;
+  }
+  return Boolean(auth.signed_in || !auth.has_users || auth.enabled === false);
+}
 
 export const api = createOpsClient();
 

@@ -2,13 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { WorkspacePanel } from "../components/WorkspacePanel";
 import { Callout, PageHeader, Spinner } from "../components/ui";
-import { api, queryKeys } from "../lib/api";
+import { api, queryKeys, hasWorkspaceAccess} from "../lib/api";
 import { useWorkspaceSelection } from "../lib/workspace-context";
 
 export function WorkspacePage() {
   const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
   const { selection } = useWorkspaceSelection();
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
 
   return (
     <div>

@@ -10,6 +10,7 @@ import {
 } from "../lib/diff";
 
 export type DiffStatus = "proposed" | "approved" | "applied";
+export type FileDecision = "accepted" | "rejected";
 
 export interface DiffViewerProps {
   diff: string;
@@ -21,6 +22,9 @@ export interface DiffViewerProps {
   defaultMode?: "unified" | "side-by-side";
   collapseThreshold?: number;
   onOpenFile?: (path: string) => void;
+  fileDecisions?: Record<string, FileDecision>;
+  onFileDecision?: (path: string, decision: FileDecision) => void;
+  decidingFile?: string | null;
 }
 
 const STATUS_TONE: Record<DiffStatus, "warn" | "accent" | "ok"> = {
@@ -81,6 +85,9 @@ export function DiffViewer({
   defaultMode = "unified",
   collapseThreshold = 14,
   onOpenFile,
+  fileDecisions = {},
+  onFileDecision,
+  decidingFile = null,
 }: DiffViewerProps) {
   const [mode, setMode] = useState<"unified" | "side-by-side">(defaultMode);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -140,16 +147,45 @@ export function DiffViewer({
                 {file.isNew ? <Badge tone="ok">new</Badge> : null}
                 {file.isDeleted ? <Badge tone="danger">deleted</Badge> : null}
               </span>
-              {onOpenFile && file.path ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  aria-label={`Open ${file.path} in workspace`}
-                  onClick={() => onOpenFile(file.path)}
-                >
-                  Open file
-                </Button>
-              ) : null}
+              <span className="flex flex-wrap items-center gap-1.5">
+                {file.path && fileDecisions[file.path] ? (
+                  <Badge tone={fileDecisions[file.path] === "accepted" ? "ok" : "danger"}>
+                    {fileDecisions[file.path]}
+                  </Badge>
+                ) : null}
+                {onFileDecision && file.path ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-label={`Accept ${file.path}`}
+                      disabled={decidingFile === file.path}
+                      onClick={() => onFileDecision(file.path, "accepted")}
+                    >
+                      Accept
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      aria-label={`Reject ${file.path}`}
+                      disabled={decidingFile === file.path}
+                      onClick={() => onFileDecision(file.path, "rejected")}
+                    >
+                      Reject
+                    </Button>
+                  </>
+                ) : null}
+                {onOpenFile && file.path ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-label={`Open ${file.path} in workspace`}
+                    onClick={() => onOpenFile(file.path)}
+                  >
+                    Open file
+                  </Button>
+                ) : null}
+              </span>
             </div>
             {file.hunks.length === 0 ? (
               <p className="p-2 text-xs text-ops-muted">No hunks in this diff.</p>

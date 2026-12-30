@@ -17,12 +17,12 @@
 - Studio controls and action history are workspace-scoped and persisted in SQLite (`studio_controls`, `studio_actions`); replay-safe controls (pause/pin/force-switch/unpin) survive restart.
 - Medium-severity auth findings from the 2026-12-05 review were closed locally in P06.2; no
   external penetration test or formal exhaustive IDOR audit has been performed.
-- No verified execution sandbox; the allow-listed command runner is not equivalent to isolation.
+- Verifier/terminal execution is fail-closed `bwrap` (network off by default, POSIX `rlimit`, isolated `TMPDIR`, read-only system binds) and host-kernel integration-tested; it is not independently audited, and environments without unprivileged user namespaces fail closed rather than running unsandboxed.
 
 ## Frontend debt
 
 - All documented React routes are now service-backed, including `/projects`; the unused `ComingSoonPage.tsx` placeholder was removed during the 2026-12-20 cleanup pass.
-- Monaco is lazy-loaded with local workers; real guarded file editing is in classic Studio, while the React editor is a local scratchpad.
+- Monaco is lazy-loaded with local workers; React guarded file editing lives in `WorkspacePanel.tsx` (tabs, diagnostics, save, rollback), while the `/sessions` scratchpad tab remains browser-local (`ops.scratch.*`). Classic Studio remains a fallback surface.
 - Some classic `/app` paths and duplicate styling tokens remain; `/settings` delegates account depth to classic Studio, so full React parity is not claimed.
 - Browser/a11y coverage is 58 authenticated route/width combinations (temp gateway signup/onboarding) with 0 violations/overflow; the new page tables include keyboard-focusable scroll regions. Playwright system-Chrome smoke covers all routes including `/projects` and passes locally, but GitHub Actions execution is unverified.
 
@@ -56,6 +56,6 @@
 
 1. Live external provider verification and provider-backed embedding quality only with user-provided credentials and explicit approval.
 2. Remaining façade mutations, a real repository cutover, and PostgreSQL runtime verification.
-3. Complete high-risk diff UX and independent security/pentest verification; verify an actual OS sandbox boundary.
+3. Complete high-risk diff UX and independent security/pentest verification; extend the local fail-closed `bwrap` sandbox proof to the target deployment environment.
 4. Execute CI (including coverage, Playwright, Redis) on GitHub Actions; run staging deploy/rollback and OS native package builds.
 5. Reconcile remaining historical docs and perform release engineering only with explicit approval.

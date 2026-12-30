@@ -25,6 +25,13 @@ from ops.agents.base import (
     PermissionSet,
 )
 from ops.agents.monitor import MonitorAgent
+from ops.agents.permissions import (
+    DEFAULT_POLICY,
+    AgentMode,
+    PermissionDecision,
+    PermissionPolicy,
+    RuleAction,
+)
 from ops.agents.planner import Plan, PlannerAgent, PlanStep, heuristic_plan, parse_plan
 from ops.agents.reviewer import ReviewerAgent
 from ops.agents.workspace_history import WorkspaceHistoryStore
@@ -93,6 +100,7 @@ class OrchestratorRun:
     approvals: list[str] = field(default_factory=list)
     pending_approval: str | None = None
     resumed: bool = False
+    mode: str = AgentMode.BUILD.value
     user_id: str = DEFAULT_USER_ID
     workspace_id: str = DEFAULT_WORKSPACE_ID
 
@@ -118,6 +126,7 @@ class OrchestratorRun:
             "approvals": self.approvals,
             "pending_approval": self.pending_approval,
             "resumed": self.resumed,
+            "mode": self.mode,
             "user_id": self.user_id,
             "workspace_id": self.workspace_id,
         }
@@ -170,8 +179,12 @@ class Orchestrator:
         cancellation: CancellationToken | None = None,
         approvals: ApprovalStore | None = None,
         workspace_history: WorkspaceHistoryStore | None = None,
+        mode: AgentMode | str = AgentMode.BUILD,
+        policy: PermissionPolicy | None = None,
     ) -> None:
         self.config = config
+        self.mode = AgentMode(mode)
+        self.policy = policy or DEFAULT_POLICY
         self.planner = planner or PlannerAgent(
             max_steps=config.agents.planner_max_steps,
             risky_keywords=config.agents.risky_keywords,
@@ -330,6 +343,7 @@ class Orchestrator:
                 "next_step_index": next_step_index,
                 "failing_tests": list(failing_tests or []),
                 "patch_applied": patch_applied,
+                "mode": run.mode,
             },
         )
         run.checkpoints.append(checkpoint.checkpoint_id)
@@ -385,6 +399,7 @@ class Orchestrator:
             started_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             user_id=user_id or DEFAULT_USER_ID,
             workspace_id=workspace_id or DEFAULT_WORKSPACE_ID,
+            mode=self.mode.value,
         )
         self._checkpoint(
             run=run,
@@ -427,6 +442,11 @@ class Orchestrator:
         task = str(payload.get("task", ""))
         root = Path(str(payload.get("project_root", "."))).resolve()
         raw_plan = payload.get("plan")
+        raw_mode = str(payload.get("mode", AgentMode.BUILD.value)).strip().lower()
+        try:
+            run_mode = AgentMode(raw_mode).value
+        except ValueError:
+            run_mode = AgentMode.BUILD.value
         if not task or not isinstance(raw_plan, dict):
             raise ValueError("checkpoint is missing task or plan")
         plan = plan_from_dict(raw_plan)
@@ -451,6 +471,7 @@ class Orchestrator:
                 if item.run_id == checkpoint.run_id
             ],
             resumed=True,
+            mode=run_mode,
             user_id=user_id or checkpoint.user_id or DEFAULT_USER_ID,
             workspace_id=workspace_id or checkpoint.workspace_id or DEFAULT_WORKSPACE_ID,
         )
@@ -481,6 +502,10 @@ class Orchestrator:
     ) -> bool:
         if not outcome.data.get("pending_actions"):
             return False
+        if any(
+            decision.action is RuleAction.ASK for decision in self._write_decisions(outcome)
+        ):
+            return True
         if step.risk == "high":
             return True
         if review is not None and bool(review.data.get("risky")):
@@ -514,6 +539,12 @@ class Orchestrator:
                 "review_findings": findings,
                 "step_id": step.id,
                 "task_id": run.task_id,
+                "mode": self.mode.value,
+                "permission": (
+                    self._ask_decision(outcome).as_dict()
+                    if self._ask_decision(outcome) is not None
+                    else None
+                ),
             },
             user_id=run.user_id,
             workspace_id=run.workspace_id,
@@ -538,6 +569,13 @@ class Orchestrator:
             return StepOutcome(summary="pending actions are missing", success=False)
         if len(pending) > MAX_ACTIONS:
             return StepOutcome(summary="pending actions exceed the action limit", success=False)
+        denied = self._denied_for(pending)
+        if denied is not None:
+            return StepOutcome(
+                summary=f"permission denied: {denied.reason} ({denied.target})",
+                success=False,
+                data={"permission": denied.as_dict()},
+            )
         if any(
             str(action.get("op") or "") not in {"write_file", "replace_in_file"}
             for action in pending
@@ -626,6 +664,13 @@ class Orchestrator:
             for action in actions
         ):
             return StepOutcome(summary="approval payload has unsupported actions", success=False)
+        denied = self._denied_for(actions)
+        if denied is not None:
+            return StepOutcome(
+                summary=f"permission denied: {denied.reason} ({denied.target})",
+                success=False,
+                data={"permission": denied.as_dict()},
+            )
         try:
             workspace = Workspace(Path(run.project_root))
             preview_changes, _outputs, preview_records, preview_pending = execute_actions(
@@ -651,6 +696,29 @@ class Orchestrator:
                 summary="approved diff no longer matches the workspace; re-plan required",
                 success=False,
             )
+        file_decisions = approval.payload.get("file_decisions") or {}
+        rejected_paths = {
+            str(path)
+            for path, decision in file_decisions.items()
+            if str(decision).lower() == "rejected"
+        } if isinstance(file_decisions, dict) else set()
+        selected = [
+            action
+            for action in actions
+            if str(action.get("path") or "") not in rejected_paths
+        ]
+        if not selected:
+            return StepOutcome(
+                summary="all files rejected; no changes applied",
+                success=True,
+                diff="",
+                files_touched=[],
+                data={
+                    "approval_id": approval.approval_id,
+                    "rejected_files": sorted(rejected_paths),
+                    "applied": False,
+                },
+            )
         merged = StepOutcome(
             summary=str(approval.payload.get("summary") or approval.summary),
             success=True,
@@ -660,9 +728,10 @@ class Orchestrator:
             data={
                 "approval_id": approval.approval_id,
                 "review_findings": list(approval.payload.get("review_findings") or []),
+                "rejected_files": sorted(rejected_paths),
             },
         )
-        return self._apply_pending(run, merged, actions, approval_id=approval.approval_id)
+        return self._apply_pending(run, merged, selected, approval_id=approval.approval_id)
 
     async def _execute(self, run: OrchestratorRun, *, start_index: int) -> OrchestratorRun:
         started = time.monotonic()
@@ -836,6 +905,32 @@ class Orchestrator:
                 except TimeoutError:
                     outcome = StepOutcome(summary="step timed out", success=False)
                 self._global_budget.add_tokens(outcome.tokens_used)
+                denied = self._denied_for(outcome.data.get("pending_actions"))
+                if denied is not None:
+                    run.blocked = True
+                    run.summary = f"permission denied: {denied.reason} ({denied.target})"
+                    self._state(
+                        run, OrchestratorState.BLOCKED, step_index=index, message=run.summary
+                    )
+                    self._checkpoint(
+                        run=run,
+                        step_index=index - 1,
+                        next_step_index=index,
+                        state=OrchestratorState.BLOCKED.value,
+                        summary=run.summary,
+                        diff=outcome.diff,
+                        router=outcome.router,
+                        verification=verification,
+                        failing_tests=failing_tests,
+                    )
+                    self._emit(
+                        EventKind.RUN_BLOCKED,
+                        session_id=run.session_id,
+                        step_index=index,
+                        message=run.summary,
+                        data={"permission": denied.as_dict()},
+                    )
+                    return self._finish(run, started)
                 if not outcome.success:
                     if retries < self.config.agents.max_retries and not outcome.data.get(
                         "approval_id"
@@ -1084,11 +1179,44 @@ class Orchestrator:
         return self._finish(run, started)
 
     def _step_permissions(self) -> PermissionSet:
+        if self.mode is AgentMode.PLAN:
+            return PermissionSet.of(
+                Permission.READ_FILES,
+                Permission.CALL_MODEL,
+            )
         return PermissionSet.of(
             Permission.READ_FILES,
             Permission.WRITE_FILES,
             Permission.CALL_MODEL,
         )
+
+    def _write_decisions_for(self, actions: Any) -> list[PermissionDecision]:
+        if not isinstance(actions, list):
+            return []
+        decisions: list[PermissionDecision] = []
+        for action in actions:
+            if not isinstance(action, dict):
+                continue
+            path = str(action.get("path") or "").strip()
+            if not path:
+                continue
+            decisions.append(self.policy.decide("fs.write", path, mode=self.mode))
+        return decisions
+
+    def _write_decisions(self, outcome: StepOutcome) -> list[PermissionDecision]:
+        return self._write_decisions_for(outcome.data.get("pending_actions"))
+
+    def _denied_for(self, actions: Any) -> PermissionDecision | None:
+        for decision in self._write_decisions_for(actions):
+            if decision.action is RuleAction.DENY:
+                return decision
+        return None
+
+    def _ask_decision(self, outcome: StepOutcome) -> PermissionDecision | None:
+        for decision in self._write_decisions(outcome):
+            if decision.action is RuleAction.ASK:
+                return decision
+        return None
 
     async def _review(
         self,

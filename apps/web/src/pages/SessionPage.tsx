@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatUsd, timeAgo } from "@ops/shared";
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
@@ -15,8 +15,9 @@ import {
   TextInput,
 } from "../components/ui";
 import { ResizableDivider } from "../components/ResizableDivider";
+import { SessionStream } from "../components/SessionStream";
 import { WorkspacePanel } from "../components/WorkspacePanel";
-import { api, queryKeys } from "../lib/api";
+import { api, ensureCsrf, hasWorkspaceAccess, queryKeys } from "../lib/api";
 import { persistEditorHeight, readEditorHeight } from "../lib/layout-storage";
 import { useToast } from "../lib/toast-context";
 
@@ -59,10 +60,12 @@ export function SessionPage() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState("");
   const [submittedId, setSubmittedId] = useState("");
+  const [rewindTarget, setRewindTarget] = useState<string | null>(null);
   const [editorHeight, setEditorHeight] = useState(readEditorHeight);
+  const queryClient = useQueryClient();
 
   const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
 
   const tasks = useQuery({
     queryKey: queryKeys.tasks,
@@ -73,6 +76,30 @@ export function SessionPage() {
     queryKey: ["checkpoints", submittedId],
     queryFn: () => api.checkpoints(submittedId),
     enabled: signedIn && submittedId.length > 0,
+  });
+
+  const rewind = useMutation({
+    mutationFn: async (checkpointId: string) => {
+      await ensureCsrf();
+      return api.rewindCheckpoint(submittedId, {
+        checkpoint_id: checkpointId,
+        confirm: true,
+      });
+    },
+    onSuccess: (result) => {
+      setRewindTarget(null);
+      void queryClient.invalidateQueries({ queryKey: ["checkpoints", submittedId] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.agentEvents(submittedId) });
+      notify(
+        `Rewound ${result.rolled_back.length} file change(s) to checkpoint ${result.checkpoint_id}.`,
+        { tone: "ok" },
+      );
+    },
+    onError: (error: unknown) => {
+      notify(error instanceof Error ? error.message : "Checkpoint rewind failed.", {
+        tone: "danger",
+      });
+    },
   });
 
   const save = () => {
@@ -112,6 +139,7 @@ export function SessionPage() {
           { id: "editor", label: "Scratchpad" },
           { id: "tasks", label: "Tasks" },
           { id: "checkpoints", label: "Checkpoints" },
+          { id: "stream", label: "Live stream" },
           { id: "workspace", label: "Workspace" },
         ]}
       />
@@ -190,6 +218,16 @@ export function SessionPage() {
         ) : (
           <WorkspacePanel />
         )}
+      </div>
+
+      <div
+        role="tabpanel"
+        id="session-panel-stream"
+        aria-labelledby="session-tab-stream"
+        className="mt-4"
+        hidden={tab !== "stream"}
+      >
+        <SessionStream />
       </div>
 
       <div
@@ -321,6 +359,39 @@ export function SessionPage() {
                     <Badge>{timeAgo(checkpoint.created_at)}</Badge>
                   </div>
                   <p className="mt-1 text-sm text-ops-muted">{checkpoint.summary}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {rewindTarget === checkpoint.checkpoint_id ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          disabled={rewind.isPending}
+                          aria-label={`Confirm rewind to checkpoint ${checkpoint.checkpoint_id}`}
+                          onClick={() => rewind.mutate(checkpoint.checkpoint_id)}
+                        >
+                          {rewind.isPending ? "Rewinding…" : "Confirm rewind"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={rewind.isPending}
+                          onClick={() => setRewindTarget(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={!signedIn || rewind.isPending}
+                        aria-label={`Rewind to checkpoint ${checkpoint.checkpoint_id}`}
+                        onClick={() => setRewindTarget(checkpoint.checkpoint_id)}
+                      >
+                        Rewind
+                      </Button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ol>

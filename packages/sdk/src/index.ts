@@ -8,10 +8,13 @@ import {
   type ApiPage,
   type ApprovalDecisionRequest,
   type ApprovalDecisionResponse,
+  type ApprovalFileDecisionRequest,
   type ApprovalRecord,
   type AuditEvent,
   type AuthStatus,
   type CheckpointRecord,
+  type CheckpointRewindRequest,
+  type CheckpointRewindResponse,
   type CreateTaskRequest,
   type GitBranchesResponse,
   type GitCloneRequest,
@@ -42,6 +45,7 @@ import {
   type WorkspaceWriteRequest,
   type WorkspaceWriteResponse,
   type Dashboard,
+  type ForcedLimitDemoResult,
   type DecisionRecord,
   type ExportPreviewResponse,
   type Health,
@@ -564,6 +568,13 @@ export class OpsClient {
     });
   }
 
+  async runDemo(payload: { project_root?: string; session_id?: string } = {}): Promise<ForcedLimitDemoResult> {
+    return this.request<ForcedLimitDemoResult>(API_PATHS.demoRun, {
+      method: "POST",
+      body: payload,
+    });
+  }
+
   async cancelRun(sessionId: string): Promise<{ session_id?: string; cancelled: boolean }> {
     return this.request<{ session_id?: string; cancelled: boolean }>(
       `/v1/ops/agents/${encodeURIComponent(sessionId)}/cancel`,
@@ -620,6 +631,26 @@ export class OpsClient {
   ): Promise<ApprovalDecisionResponse> {
     return this.request<ApprovalDecisionResponse>(
       `${API_PATHS.approvals}/${encodeURIComponent(approvalId)}/decision`,
+      { method: "POST", body: payload },
+    );
+  }
+
+  async decideApprovalFile(
+    approvalId: string,
+    payload: ApprovalFileDecisionRequest,
+  ): Promise<ApprovalRecord> {
+    return this.request<ApprovalRecord>(
+      `${API_PATHS.approvals}/${encodeURIComponent(approvalId)}/files`,
+      { method: "POST", body: payload },
+    );
+  }
+
+  async rewindCheckpoint(
+    sessionId: string,
+    payload: CheckpointRewindRequest,
+  ): Promise<CheckpointRewindResponse> {
+    return this.request<CheckpointRewindResponse>(
+      `${API_PATHS.checkpoints}/${encodeURIComponent(sessionId)}/rewind`,
       { method: "POST", body: payload },
     );
   }

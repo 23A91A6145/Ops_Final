@@ -29,9 +29,8 @@ async def test_studio_requires_auth_and_signup_only_once(client: AsyncClient) ->
     assert status.json()["signed_in"] is False
     assert status.json()["has_users"] is False
 
-    protected = await client.get("/v1/ops/studio/dashboard")
-    assert protected.status_code == 401
-    assert protected.json()["error"]["code"] == "unauthorized"
+    first_run = await client.get("/v1/ops/studio/dashboard")
+    assert first_run.status_code == 200
 
     await _signup(client)
     second = await client.post(
@@ -39,6 +38,15 @@ async def test_studio_requires_auth_and_signup_only_once(client: AsyncClient) ->
     )
     assert second.status_code == 403
     assert second.json()["error"]["code"] == "setup_already_completed"
+
+    client.cookies.clear()
+    protected = await client.get("/v1/ops/studio/dashboard")
+    assert protected.status_code == 401
+    assert protected.json()["error"]["code"] == "unauthorized"
+    relogin = await client.post(
+        "/v1/ops/auth/login", json={"email": EMAIL, "password": PASSWORD}
+    )
+    assert relogin.status_code == 200
 
     session = await client.get("/v1/ops/auth/session")
     assert session.status_code == 200

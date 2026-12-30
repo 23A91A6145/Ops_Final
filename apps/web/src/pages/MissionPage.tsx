@@ -23,9 +23,9 @@ import {
   TextArea,
   TextInput,
 } from "../components/ui";
-import { api, ensureCsrf, queryKeys } from "../lib/api";
+import { api, ensureCsrf, queryKeys, hasWorkspaceAccess} from "../lib/api";
 import { useToast } from "../lib/toast-context";
-import { DiffViewer } from "../components/DiffViewer";
+import { DiffViewer, type FileDecision } from "../components/DiffViewer";
 
 function stateTone(state: string): "ok" | "warn" | "danger" | "muted" | "accent" {
   if (state === "DONE") {
@@ -88,12 +88,21 @@ function PendingApprovalCard({
   approval,
   busy,
   onDecision,
+  onFileDecision,
+  decidingFile,
 }: {
   approval: ApprovalRecord;
   busy: boolean;
   onDecision: (approval: ApprovalRecord, decision: "approve" | "reject", note: string) => void;
+  onFileDecision?: (approval: ApprovalRecord, path: string, decision: FileDecision) => void;
+  decidingFile?: string | null;
 }) {
   const [note, setNote] = useState("");
+  const rawDecisions = approval.payload?.file_decisions;
+  const fileDecisions =
+    rawDecisions && typeof rawDecisions === "object" && !Array.isArray(rawDecisions)
+      ? (rawDecisions as Record<string, FileDecision>)
+      : {};
   return (
     <article className="rounded-ops border border-ops-warn/40 bg-ops-warn/5 p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -125,7 +134,18 @@ function PendingApprovalCard({
             Inspect staged diff
           </summary>
           <div className="mt-2">
-            <DiffViewer diff={approval.diff} status="proposed" title="Proposed diff" />
+            <DiffViewer
+              diff={approval.diff}
+              status="proposed"
+              title="Proposed diff"
+              fileDecisions={fileDecisions}
+              decidingFile={decidingFile}
+              onFileDecision={
+                onFileDecision
+                  ? (path, decision) => onFileDecision(approval, path, decision)
+                  : undefined
+              }
+            />
           </div>
         </details>
       ) : null}
@@ -166,6 +186,7 @@ export function MissionPage() {
   const { notify } = useToast();
   const client = useQueryClient();
   const [task, setTask] = useState("");
+  const [mode, setMode] = useState<"plan" | "build">("build");
   const [projectRoot, setProjectRoot] = useState(".");
   const [verify, setVerify] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
@@ -178,7 +199,7 @@ export function MissionPage() {
   const [busyRollback, setBusyRollback] = useState("");
 
   const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
 
   const tasks = useQuery({
     queryKey: queryKeys.tasks,
@@ -275,6 +296,7 @@ export function MissionPage() {
       task: string;
       project_root: string;
       verify: boolean;
+      mode: "plan" | "build";
     }) => {
       await ensureCsrf();
       return api.runAgent(payload);
@@ -376,6 +398,43 @@ export function MissionPage() {
     },
   });
 
+  const decideFile = useMutation({
+    mutationFn: async (input: {
+      approval: ApprovalRecord;
+      path: string;
+      decision: FileDecision;
+    }) => {
+      await ensureCsrf();
+      return api.decideApprovalFile(input.approval.id, {
+        path: input.path,
+        decision: input.decision === "accepted" ? "accept" : "reject",
+      });
+    },
+    onSuccess: (record, input) => {
+      void client.invalidateQueries({ queryKey: queryKeys.approvals });
+      client.setQueriesData<{ approvals: ApprovalRecord[] }>(
+        { queryKey: queryKeys.approvals },
+        (current) =>
+          current
+            ? {
+                approvals: current.approvals.map((item) =>
+                  item.id === record.id ? record : item,
+                ),
+              }
+            : current,
+      );
+      notify(
+        `${input.path} ${input.decision} for approval ${record.id}.`,
+        { tone: input.decision === "accepted" ? "ok" : "warn" },
+      );
+    },
+    onError: (error: unknown) => {
+      notify(error instanceof Error ? error.message : "File decision failed.", {
+        tone: "danger",
+      });
+    },
+  });
+
   const submitRun = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const text = task.trim();
@@ -388,6 +447,7 @@ export function MissionPage() {
       task: text,
       project_root: projectRoot.trim() || ".",
       verify,
+      mode,
     });
   };
 
@@ -444,6 +504,48 @@ export function MissionPage() {
         description="The orchestrator plans bounded steps, stages edits, and pauses for approval before applying high-risk diffs. Nothing is written during planning."
       >
         <form className="space-y-3" onSubmit={submitRun}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span id="mission-mode-label" className="text-xs font-medium text-ops-muted">
+              Mode
+            </span>
+            <div
+              role="group"
+              aria-labelledby="mission-mode-label"
+              className="inline-flex overflow-hidden rounded-ops border border-ops-border"
+            >
+              <button
+                type="button"
+                aria-pressed={mode === "plan"}
+                onClick={() => setMode("plan")}
+                disabled={!signedIn || startRun.isPending}
+                className={`px-3 py-1.5 text-xs font-medium ${
+                  mode === "plan"
+                    ? "bg-ops-accent text-ops-accent-text"
+                    : "bg-ops-alt text-ops-muted hover:text-ops-text"
+                }`}
+              >
+                Plan
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "build"}
+                onClick={() => setMode("build")}
+                disabled={!signedIn || startRun.isPending}
+                className={`px-3 py-1.5 text-xs font-medium ${
+                  mode === "build"
+                    ? "bg-ops-accent text-ops-accent-text"
+                    : "bg-ops-alt text-ops-muted hover:text-ops-text"
+                }`}
+              >
+                Build
+              </button>
+            </div>
+            <span className="text-xs text-ops-muted">
+              {mode === "plan"
+                ? "Plan is read-only: files and shell commands are blocked."
+                : "Build edits files under the active permission rules."}
+            </span>
+          </div>
           <TextArea
             label="Task"
             placeholder="Describe the change, target module, and verification expectation."
@@ -739,8 +841,12 @@ export function MissionPage() {
                 key={approval.id}
                 approval={approval}
                 busy={decide.isPending}
+                decidingFile={decideFile.isPending ? decideFile.variables?.path ?? null : null}
                 onDecision={(item, decision, note) =>
                   decide.mutate({ approval: item, decision, note })
+                }
+                onFileDecision={(item, path, decision) =>
+                  decideFile.mutate({ approval: item, path, decision })
                 }
               />
             ))}

@@ -272,7 +272,12 @@ describe("Mission Control page", () => {
 
     const runCall = calls.find((call) => call.url.endsWith("/v1/ops/agents/run"));
     expect(runCall?.method).toBe("POST");
-    expect(runCall?.body).toEqual({ task: "Fix auth", project_root: ".", verify: true });
+    expect(runCall?.body).toEqual({
+      task: "Fix auth",
+      project_root: ".",
+      verify: true,
+      mode: "build",
+    });
     expect(runCall?.headers.get("x-ops-csrf")).toBe("csrf-mission");
 
     await userEvent.type(screen.getByLabelText("Decision note for appr-1234"), "looks safe");
@@ -467,6 +472,7 @@ describe("Mission task board", () => {
         task: "Stored board task",
         project_root: "stored-root",
         verify: true,
+        mode: "build",
       });
       expect(runCall?.headers.get("x-ops-csrf")).toBe("csrf-board");
     });

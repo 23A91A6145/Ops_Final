@@ -22,9 +22,10 @@ import { SecurityPage } from "./pages/SecurityPage";
 import { SessionPage } from "./pages/SessionPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkflowsPage } from "./pages/WorkflowsPage";
+import { WelcomePage } from "./pages/WelcomePage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 import { Spinner } from "./components/ui";
-import { api, queryKeys } from "./lib/api";
+import { api, hasWorkspaceAccess, isLocalFirstRun, queryKeys } from "./lib/api";
 import { ROUTE_ALIASES } from "./lib/navigation";
 import { WorkspaceProvider } from "./lib/workspace-context";
 
@@ -39,7 +40,7 @@ function RequireAuth({ children }: { children: ReactElement }) {
       </div>
     );
   }
-  if (!auth.data?.signed_in) {
+  if (!hasWorkspaceAccess(auth.data)) {
     return <Navigate to={ROUTES.onboarding.hash} replace state={{ from: location.pathname }} />;
   }
   return children;
@@ -49,12 +50,20 @@ function protectedPage(element: ReactElement): ReactElement {
   return <RequireAuth>{element}</RequireAuth>;
 }
 
+function HomeGate() {
+  const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
+  if (isLocalFirstRun(auth.data)) {
+    return <WelcomePage />;
+  }
+  return <HomePage />;
+}
+
 export function App() {
   return (
     <WorkspaceProvider>
       <Routes>
         <Route element={<Layout />}>
-          <Route index element={<HomePage />} />
+          <Route index element={<HomeGate />} />
           <Route path={ROUTES.projects.hash} element={protectedPage(<ProjectsPage />)} />
           <Route path={ROUTES.workspace.hash} element={protectedPage(<WorkspacePage />)} />
           <Route path={ROUTES.session.hash} element={protectedPage(<SessionPage />)} />

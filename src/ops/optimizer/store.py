@@ -343,6 +343,46 @@ class EvaluationStore:
         total = int(total_row["total"]) if total_row else 0
         return [self._row(row) for row in rows], total
 
+    def model_outcomes(self, *, workspace_id: str | None = None) -> builtins.list[dict[str, Any]]:
+        """Aggregate completed evaluation results per model for reliability scoring."""
+        clauses = ["e.status = 'completed'"]
+        params: list[Any] = []
+        if workspace_id is not None:
+            clauses.append("e.workspace_id = ?")
+            params.append(workspace_id)
+        where = " AND ".join(clauses)
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT
+                    r.model_id AS model_id,
+                    r.provider AS provider,
+                    COUNT(*) AS attempts,
+                    SUM(r.success) AS successes,
+                    AVG(r.correctness_score) AS avg_correctness,
+                    AVG(r.tool_success) AS avg_tool_success,
+                    AVG(r.latency_ms) AS avg_latency_ms
+                FROM optimizer_evaluation_results r
+                JOIN optimizer_evaluations e ON e.eval_id = r.eval_id
+                WHERE {where}
+                GROUP BY r.model_id, r.provider
+                ORDER BY r.model_id, r.provider
+                """,
+                params,
+            ).fetchall()
+        return [
+            {
+                "model_id": str(row["model_id"]),
+                "provider": str(row["provider"]),
+                "attempts": int(row["attempts"] or 0),
+                "successes": int(row["successes"] or 0),
+                "avg_correctness": float(row["avg_correctness"] or 0.0),
+                "avg_tool_success": float(row["avg_tool_success"] or 0.0),
+                "avg_latency_ms": float(row["avg_latency_ms"] or 0.0),
+            }
+            for row in rows
+        ]
+
     def results(
         self,
         eval_id: str,

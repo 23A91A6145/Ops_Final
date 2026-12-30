@@ -18,7 +18,7 @@ import {
   Spinner,
   Stat,
 } from "../components/ui";
-import { api, queryKeys } from "../lib/api";
+import { api, queryKeys, hasWorkspaceAccess} from "../lib/api";
 import { SHORTCUT_LABEL } from "../lib/navigation";
 import { useTheme } from "../lib/theme-context";
 import { useWorkspaceSelection } from "../lib/workspace-context";
@@ -72,7 +72,7 @@ export function HomePage() {
   const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
   const version = useQuery({ queryKey: queryKeys.version, queryFn: () => api.version() });
 
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
   const user = auth.data?.user ?? null;
   const versionLabel = version.data?.version ?? (version.isError ? "unavailable" : "loading…");
 

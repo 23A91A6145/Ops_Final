@@ -749,14 +749,36 @@ export interface CreateTaskRequest {
   session_id?: string;
 }
 
+export type AgentMode = "plan" | "build";
+export type PermissionAction = "allow" | "ask" | "deny";
+
+export interface PermissionRuleInput {
+  tool: string;
+  pattern: string;
+  action: PermissionAction;
+}
+
 export interface RunRequest {
   task: string;
   session_id?: string;
   project_root?: string;
   task_id?: string;
   verify?: boolean;
-  mode?: string;
+  mode?: AgentMode;
   privacy?: string;
+  permission_rules?: PermissionRuleInput[];
+}
+
+export interface ForcedLimitDemoResult extends AgentRunResponse {
+  demo: {
+    task: string;
+    provider_a_failures: number;
+    provider_a_calls: number;
+    provider_b_calls: number;
+    model_switches: string[];
+    explanation: string;
+    tests_passed: boolean;
+  };
 }
 
 export interface AgentPlan {
@@ -790,12 +812,14 @@ export interface AgentStepRecord {
 }
 
 export interface AgentEventRecord {
+  id?: number;
   kind: string;
   agent: string;
   session_id: string;
   step_index: number;
   message: string;
   data: Record<string, JsonValue>;
+  created_at?: string;
 }
 
 export interface AgentRunResponse {
@@ -803,6 +827,7 @@ export interface AgentRunResponse {
   run_id?: string;
   task_id?: string;
   state: string;
+  mode?: AgentMode | string;
   task?: string;
   project_root?: string;
   plan?: AgentPlan;
@@ -859,6 +884,12 @@ export interface ApprovalDecisionRequest {
 
 export interface ApprovalDecisionResponse extends ApprovalRecord {
   resume_required: boolean;
+}
+
+export interface ApprovalFileDecisionRequest {
+  path: string;
+  decision: "accept" | "reject";
+  note?: string;
 }
 
 export interface WorkspaceRootInfo {
@@ -1545,6 +1576,26 @@ export interface CheckpointRecord {
   [key: string]: JsonValue | undefined;
 }
 
+export interface CheckpointRewindRequest {
+  checkpoint_id: string;
+  confirm?: boolean;
+}
+
+export interface CheckpointRewindItem {
+  change_id: string;
+  rollback_change_id: string;
+  path: string;
+  diff: string;
+}
+
+export interface CheckpointRewindResponse {
+  rewound: boolean;
+  session_id: string;
+  checkpoint_id: string;
+  step_index: number;
+  rolled_back: CheckpointRewindItem[];
+}
+
 export interface Usage {
   prompt_tokens?: number;
   completion_tokens?: number;
@@ -1708,6 +1759,7 @@ export const API_PATHS = {
   consent: "/v1/ops/gate/consent",
   estimate: "/v1/ops/gate/estimate",
   agentRun: "/v1/ops/agents/run",
+  demoRun: "/v1/ops/demo/run",
   approvals: "/v1/ops/approvals",
   research: "/v1/ops/research",
   hubSources: "/v1/ops/hub/sources",

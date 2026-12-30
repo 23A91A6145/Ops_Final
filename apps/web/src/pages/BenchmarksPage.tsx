@@ -14,7 +14,7 @@ import {
   Stat,
   TextInput,
 } from "../components/ui";
-import { api, queryKeys } from "../lib/api";
+import { api, queryKeys, hasWorkspaceAccess} from "../lib/api";
 
 function provenanceSourceUrl(provenance: Record<string, unknown>): string | null {
   const raw = provenance.source_url;
@@ -98,7 +98,7 @@ export function BenchmarksPage() {
   const [modelInput, setModelInput] = useState("mock/strong");
   const [selectedModel, setSelectedModel] = useState("mock/strong");
   const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
   const lab = useQuery({
     queryKey: queryKeys.routerLab,
     queryFn: () => api.routerLab(20),

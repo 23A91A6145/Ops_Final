@@ -16,7 +16,7 @@ import {
   TextArea,
   TextInput,
 } from "../components/ui";
-import { api, ensureCsrf, queryKeys } from "../lib/api";
+import { api, ensureCsrf, queryKeys, hasWorkspaceAccess} from "../lib/api";
 import { SHORTCUT_LABEL } from "../lib/navigation";
 import { useTheme } from "../lib/theme-context";
 import { useToast } from "../lib/toast-context";
@@ -188,7 +188,7 @@ export function SettingsPage() {
     queryKey: queryKeys.auth,
     queryFn: () => api.authStatus(),
   });
-  const signedIn = auth.data?.signed_in ?? false;
+  const signedIn = hasWorkspaceAccess(auth.data);
   const serverSettings = useQuery({
     queryKey: queryKeys.settings,
     queryFn: () => api.settings(),

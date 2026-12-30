@@ -1,7 +1,9 @@
 import { ROUTES, type AppRoute } from "@ops/contracts";
+import { useQuery } from "@tanstack/react-query";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { api, isLocalFirstRun, queryKeys } from "../lib/api";
 import { AUX_ROUTES, NAV_GROUPS, SHORTCUT_LABEL } from "../lib/navigation";
 import {
   persistRailCollapsed,
@@ -116,6 +118,8 @@ export function Layout() {
   const [railWidth, setRailWidth] = useState(readRailWidth);
   const [railCollapsed, setRailCollapsed] = useState(readRailCollapsed);
   const location = useLocation();
+  const auth = useQuery({ queryKey: queryKeys.auth, queryFn: () => api.authStatus() });
+  const firstRun = isLocalFirstRun(auth.data);
   const drawerRef = useRef<HTMLDivElement>(null);
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -235,6 +239,35 @@ export function Layout() {
       return next;
     });
   };
+
+  if (firstRun) {
+    return (
+      <div className="flex min-h-full flex-col" data-testid="first-run-shell">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-ops-accent focus:px-3 focus:py-2 focus:text-ops-accent-text"
+        >
+          Skip to content
+        </a>
+        <header className="border-b border-ops-border bg-ops-surface/85 backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-[1400px] items-center gap-2 px-4 py-3">
+            <Brand />
+          </div>
+        </header>
+        <main id="main" className="min-w-0 flex-1 px-3 py-6 sm:px-5 lg:px-8 lg:py-8">
+          <div className="ops-enter mx-auto w-full max-w-[1400px]">
+            <Breadcrumbs />
+            <Outlet />
+          </div>
+        </main>
+        <footer className="border-t border-ops-border px-4 py-2.5 text-[11px] text-ops-muted">
+          <div className="mx-auto w-full max-w-[1400px]">
+            Local-first · no paid calls without consent
+          </div>
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div
