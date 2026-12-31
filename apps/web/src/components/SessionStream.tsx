@@ -37,22 +37,25 @@ function toolSummary(event: AgentEventRecord): { outputs: string[]; actions: str
   return { outputs, actions };
 }
 
-export function SessionStream() {
-  const [input, setInput] = useState("");
-  const [sessionId, setSessionId] = useState("");
-  const [connectionKey, setConnectionKey] = useState(0);
+export function SessionStream({ sessionId = "" }: { sessionId?: string } = {}) {
+  const initialSessionId = sessionId.trim();
+  const [input, setInput] = useState(initialSessionId);
+  const [activeSessionId, setActiveSessionId] = useState(initialSessionId);
+  const [connectionKey, setConnectionKey] = useState(initialSessionId ? 1 : 0);
   const [events, setEvents] = useState<AgentEventRecord[]>([]);
-  const [status, setStatus] = useState<StreamStatus>("idle");
+  const [status, setStatus] = useState<StreamStatus>(
+    initialSessionId ? (typeof EventSource === "undefined" ? "error" : "connecting") : "idle",
+  );
 
   useEffect(() => {
-    if (!sessionId || connectionKey === 0) {
+    if (!activeSessionId || connectionKey === 0) {
       return;
     }
     if (typeof EventSource === "undefined") {
       return;
     }
     const source = new EventSource(
-      `/v1/ops/events?session_id=${encodeURIComponent(sessionId)}`,
+      `/v1/ops/events?session_id=${encodeURIComponent(activeSessionId)}`,
     );
     source.onopen = () => setStatus("live");
     source.onmessage = (message) => {
@@ -79,7 +82,7 @@ export function SessionStream() {
     };
     source.onerror = () => setStatus("error");
     return () => source.close();
-  }, [sessionId, connectionKey]);
+  }, [activeSessionId, connectionKey]);
 
   const validate = useMemo(
     () => (item: AgentEventRecord) => item.kind && item.kind.length > 0,
@@ -109,7 +112,7 @@ export function SessionStream() {
     }
     setEvents([]);
     setStatus("connecting");
-    setSessionId(next);
+    setActiveSessionId(next);
     setConnectionKey((value) => value + 1);
   };
 

@@ -199,6 +199,91 @@ describe("Step 3 live session stream and checkpoint rewind", () => {
     expect(screen.getByText("live")).toBeInTheDocument();
   });
 
+  it("auto-connects a session from URL query params and offers recent sessions", async () => {
+    const instances: FakeEventSource[] = [];
+    class FakeEventSource {
+      url: string;
+      onopen: ((event: Event) => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      closed = false;
+
+      constructor(url: string) {
+        this.url = url;
+        instances.push(this);
+      }
+
+      close() {
+        this.closed = true;
+      }
+    }
+    vi.stubGlobal("EventSource", FakeEventSource);
+    vi.spyOn(api, "authStatus").mockResolvedValue({
+      enabled: true,
+      has_users: true,
+      signed_in: true,
+      user: USER,
+    });
+    vi.spyOn(api, "listTasks").mockResolvedValue({ tasks: [] } as never);
+    vi.spyOn(api, "memorySessions").mockResolvedValue({
+      workspace_id: "ws-1",
+      sessions: [
+        {
+          session_id: "sess-url",
+          workspace_id: "ws-1",
+          files: {},
+          updated_at: "2026-12-30T10:00:00Z",
+        },
+        {
+          session_id: "sess-older",
+          workspace_id: "ws-1",
+          files: {},
+          updated_at: "2026-12-29T10:00:00Z",
+        },
+      ],
+    } as never);
+    const checkpoints = vi.spyOn(api, "checkpoints").mockImplementation(async (id) => ({
+      session_id: id,
+      checkpoints: [
+        {
+          checkpoint_id: `ckpt-${id}`,
+          session_id: id,
+          run_id: "run-1",
+          step_index: 2,
+          created_at: new Date().toISOString(),
+          state: "DONE",
+          summary: `checkpoint for ${id}`,
+          todos: [],
+          files_touched: [],
+        },
+      ],
+    }) as never);
+
+    wrap(<SessionPage />, "/sessions?session_id=sess-url&tab=checkpoints");
+
+    expect(screen.getByRole("tab", { name: "Checkpoints" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(await screen.findByText("Step 2 · DONE")).toBeInTheDocument();
+    expect(checkpoints).toHaveBeenCalledWith("sess-url");
+    expect(await screen.findByText("checkpoint for sess-url")).toBeInTheDocument();
+    await waitFor(() => expect(instances).toHaveLength(1));
+    expect(instances[0].url).toBe("/v1/ops/events?session_id=sess-url");
+
+    const recent = await screen.findByLabelText("Recent sessions");
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: "sess-older" })).toBeInTheDocument(),
+    );
+    expect(recent).toBeEnabled();
+    await userEvent.selectOptions(recent, "sess-older");
+    await waitFor(() => expect(checkpoints).toHaveBeenCalledWith("sess-older"));
+    expect(await screen.findByText("checkpoint for sess-older")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(instances.some((item) => item.url === "/v1/ops/events?session_id=sess-older")).toBe(true),
+    );
+  });
+
   it("rewinds a checkpoint from the checkpoints tab after confirmation", async () => {
     api.setCsrf("csrf-test");
     vi.spyOn(api, "authStatus").mockResolvedValue({

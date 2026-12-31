@@ -450,3 +450,23 @@ async def test_memory_session_list_and_delete_scoped(
     )
     assert missing.status_code == 404
     assert MemoryStore(config.storage.memory).list_sessions() == []
+
+
+async def test_memory_sessions_first_run_lists_default_workspace(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    state: GatewayState = app.state.gateway
+    workspace_id = state.auth.default_workspace_id()
+    state.memory_store.write(
+        "session-first-run",
+        "MEMORY.md",
+        "first run session",
+        workspace_id=workspace_id,
+    )
+
+    listed = await client.get("/v1/ops/memory/sessions")
+
+    assert listed.status_code == 200, listed.text
+    body = listed.json()
+    assert body["workspace_id"] is None
+    assert body["sessions"][0]["session_id"] == "session-first-run"

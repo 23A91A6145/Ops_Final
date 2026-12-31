@@ -92,6 +92,25 @@ export function WelcomePage() {
               <dd className="mt-0.5 font-medium">{demo.data.demo.provider_b_calls}</dd>
             </div>
           </dl>
+          {demo.data.session_id ? (
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-ops-border pt-3">
+              <span className="text-xs text-ops-muted">
+                Session <span className="font-mono">{demo.data.session_id}</span>
+              </span>
+              <Link
+                className="inline-flex rounded-ops border border-ops-border bg-ops-alt px-3 py-1.5 text-xs font-medium hover:border-ops-accent"
+                to={`/sessions?session_id=${encodeURIComponent(demo.data.session_id)}&tab=stream`}
+              >
+                View live stream
+              </Link>
+              <Link
+                className="inline-flex rounded-ops border border-ops-border bg-ops-alt px-3 py-1.5 text-xs font-medium hover:border-ops-accent"
+                to={`/sessions?session_id=${encodeURIComponent(demo.data.session_id)}&tab=checkpoints`}
+              >
+                View checkpoints
+              </Link>
+            </div>
+          ) : null}
         </Card>
       ) : null}
     </div>

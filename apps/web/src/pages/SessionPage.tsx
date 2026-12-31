@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatUsd, timeAgo } from "@ops/shared";
 import { lazy, Suspense, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Badge,
   Button,
@@ -36,6 +36,8 @@ export function choose(models: ModelChoice[]): ModelChoice | null {
 }
 `;
 
+const TABS = ["editor", "tasks", "checkpoints", "stream", "workspace"] as const;
+
 const LANGUAGES = [
   { id: "typescript", label: "TypeScript" },
   { id: "javascript", label: "JavaScript" },
@@ -54,12 +56,15 @@ function readStored(key: string, fallback: string): string {
 
 export function SessionPage() {
   const { notify } = useToast();
-  const [tab, setTab] = useState("editor");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab") ?? "";
+  const tab = (TABS as readonly string[]).includes(requestedTab) ? requestedTab : "editor";
+  const urlSessionId = (searchParams.get("session_id") ?? "").trim();
   const [language, setLanguage] = useState(() => readStored("ops.scratch.lang", "typescript"));
   const [code, setCode] = useState(() => readStored("ops.scratch.code", STARTER));
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [sessionId, setSessionId] = useState("");
-  const [submittedId, setSubmittedId] = useState("");
+  const [sessionId, setSessionId] = useState(urlSessionId);
+  const submittedId = urlSessionId;
   const [rewindTarget, setRewindTarget] = useState<string | null>(null);
   const [editorHeight, setEditorHeight] = useState(readEditorHeight);
   const queryClient = useQueryClient();
@@ -72,11 +77,49 @@ export function SessionPage() {
     queryFn: () => api.listTasks(),
     enabled: signedIn,
   });
+  const memorySessions = useQuery({
+    queryKey: queryKeys.memorySessions,
+    queryFn: () => api.memorySessions(),
+    enabled: signedIn,
+  });
   const checkpoints = useQuery({
     queryKey: ["checkpoints", submittedId],
     queryFn: () => api.checkpoints(submittedId),
     enabled: signedIn && submittedId.length > 0,
   });
+
+  const updateParam = (key: string, value: string) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) {
+          next.set(key, value);
+        } else {
+          next.delete(key);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const setTab = (next: string) => updateParam("tab", next);
+
+  const selectSession = (value: string) => {
+    const next = value.trim();
+    setSessionId(next);
+    updateParam("session_id", next);
+  };
+
+  const recentSessions = Array.from(
+    new Set([
+      ...(memorySessions.data?.sessions ?? [])
+        .slice()
+        .sort((left, right) => right.updated_at.localeCompare(left.updated_at))
+        .map((item) => item.session_id),
+      ...(submittedId ? [submittedId] : []),
+    ]),
+  );
 
   const rewind = useMutation({
     mutationFn: async (checkpointId: string) => {
@@ -227,7 +270,7 @@ export function SessionPage() {
         className="mt-4"
         hidden={tab !== "stream"}
       >
-        <SessionStream />
+        <SessionStream key={submittedId} sessionId={submittedId} />
       </div>
 
       <div
@@ -310,9 +353,29 @@ export function SessionPage() {
               className="flex flex-wrap items-end gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
-                setSubmittedId(sessionId.trim());
+                selectSession(sessionId);
               }}
             >
+              <Select
+                aria-label="Recent sessions"
+                value=""
+                onChange={(event) => {
+                  if (event.target.value) {
+                    selectSession(event.target.value);
+                  }
+                }}
+                disabled={!signedIn || recentSessions.length === 0}
+                className="w-48"
+              >
+                <option value="">
+                  {recentSessions.length > 0 ? "Recent sessions…" : "No recent sessions"}
+                </option>
+                {recentSessions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </Select>
               <TextInput
                 aria-label="Session id"
                 placeholder="session id"

@@ -269,6 +269,14 @@ describe("Mission Control page", () => {
     expect(screen.getByText("edit_file src/auth.py")).toBeInTheDocument();
     expect(screen.getAllByText("src/auth.py").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Edit auth module/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "View live stream" })).toHaveAttribute(
+      "href",
+      "/sessions?session_id=sess-approval&tab=stream",
+    );
+    expect(screen.getByRole("link", { name: "View checkpoints" })).toHaveAttribute(
+      "href",
+      "/sessions?session_id=sess-approval&tab=checkpoints",
+    );
 
     const runCall = calls.find((call) => call.url.endsWith("/v1/ops/agents/run"));
     expect(runCall?.method).toBe("POST");
@@ -385,6 +393,53 @@ describe("Mission Control page", () => {
     await waitFor(() => {
       expect(calls.some((call) => call.url.includes("/v1/ops/approvals"))).toBe(true);
     });
+  });
+});
+
+describe("Mission errors", () => {
+  it("surfaces the exact API error in the mission form", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (input: RequestInfo | URL, init: RequestInit = {}) => {
+        const url = String(input);
+        const method = (init.method ?? "GET").toUpperCase();
+        if (url.endsWith("/v1/ops/auth/status")) {
+          return jsonResponse({ enabled: true, has_users: true, signed_in: true, user: USER });
+        }
+        if (url.endsWith("/v1/ops/auth/session")) {
+          return jsonResponse({
+            user: USER,
+            csrf: "csrf-error",
+            expires_at: 99,
+            onboarding: {},
+            settings: {},
+            members: [],
+          });
+        }
+        if (url.includes("/v1/ops/approvals") && method === "GET") {
+          return jsonResponse({ approvals: [] });
+        }
+        if (url.includes("/v1/ops/checkpoints/")) {
+          return jsonResponse({ error: { message: "not found", code: "not_found" } }, 404);
+        }
+        if (url.endsWith("/v1/ops/agents/run") && method === "POST") {
+          return jsonResponse(
+            { error: { message: "daily paid cap reached: $0.00 remains", code: "cap_exceeded" } },
+            429,
+          );
+        }
+        return jsonResponse({ error: { message: "not found", code: "not_found" } }, 404);
+      },
+    );
+
+    renderMission();
+    const taskInput = await screen.findByLabelText("Task");
+    await waitFor(() => expect(taskInput).toBeEnabled());
+    await userEvent.type(taskInput, "Fix auth");
+    await userEvent.click(screen.getByRole("button", { name: "Run mission" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "daily paid cap reached: $0.00 remains",
+    );
   });
 });
 

@@ -235,6 +235,7 @@ export function MissionPage() {
 
   const refreshSession = (sessionId: string) => {
     void client.invalidateQueries({ queryKey: queryKeys.approvals });
+    void client.invalidateQueries({ queryKey: queryKeys.memorySessions });
     void client.invalidateQueries({ queryKey: ["workspace-history"] });
     if (sessionId) {
       void client.invalidateQueries({ queryKey: queryKeys.checkpoints(sessionId) });
@@ -578,7 +579,11 @@ export function MissionPage() {
             >
               {startRun.isPending ? "Running…" : "Run mission"}
             </Button>
-            {formError ? <p className="text-xs text-ops-danger">{formError}</p> : null}
+            {formError ? (
+              <p role="alert" className="text-xs text-ops-danger">
+                {formError}
+              </p>
+            ) : null}
           </div>
         </form>
       </Card>
@@ -756,6 +761,18 @@ export function MissionPage() {
                 >
                   {cancelRun.isPending ? "Cancelling…" : "Cancel run"}
                 </Button>
+                <Link
+                  className="inline-flex rounded-ops border border-ops-border bg-ops-alt px-3 py-1.5 text-xs font-medium hover:border-ops-accent"
+                  to={`/sessions?session_id=${encodeURIComponent(activeSessionId)}&tab=stream`}
+                >
+                  View live stream
+                </Link>
+                <Link
+                  className="inline-flex rounded-ops border border-ops-border bg-ops-alt px-3 py-1.5 text-xs font-medium hover:border-ops-accent"
+                  to={`/sessions?session_id=${encodeURIComponent(activeSessionId)}&tab=checkpoints`}
+                >
+                  View checkpoints
+                </Link>
               </div>
             </>
           )}

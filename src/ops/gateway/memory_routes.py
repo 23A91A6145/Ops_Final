@@ -257,7 +257,8 @@ async def list_memory_sessions(request: Request) -> dict[str, Any]:
     state = _state(request)
     session = _session(state, request)
     workspace_id = _session_workspace(state, session)
-    sessions = state.memory_store.list_sessions(workspace_id=workspace_id)
+    effective_workspace = workspace_id or state.auth.default_workspace_id()
+    sessions = state.memory_store.list_sessions(workspace_id=effective_workspace)
     return {"workspace_id": workspace_id, "sessions": sessions}
 
 
